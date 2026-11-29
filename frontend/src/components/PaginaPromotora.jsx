@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import NavbarPromotora from './NavbarPromotora';
 import MapaPromotora from './MapaPromotora';
 import FormularioPromotora from './FormularioPromotora';
@@ -8,10 +8,36 @@ const API_URL = 'http://localhost:8080/api/promotoras';
 
 function PaginaPromotora() {
   const [personas, setPersonas] = useState([]);
+  const [cuadriculas, setCuadriculas] = useState([]);
+  const [barrioFiltro, setBarrioFiltro] = useState('');
   const [coordenadas, setCoordenadas] = useState(null);
   const [cuadriculaFiltro, setCuadriculaFiltro] = useState('');
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch(`${API_URL}/cuadriculas`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+      })
+      .then(setCuadriculas)
+      .catch((error) => {
+        if (error.name !== 'AbortError') {
+          alert(`Error al cargar las cuadrículas: ${error.message}`);
+        }
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  const barrios = [...new Set(cuadriculas.map(({ barrio }) => barrio))]
+    .sort((a, b) => a.localeCompare(b, 'es'));
+  const cuadriculasFiltradas = barrioFiltro
+    ? cuadriculas.filter(({ barrio }) => barrio === barrioFiltro)
+    : cuadriculas;
 
   const manejarSeleccionPunto = (lat, lng) => setCoordenadas({ lat, lng });
 
@@ -70,12 +96,34 @@ function PaginaPromotora() {
             </div>
             <h1>Visitas Domiciliarias <span className="texto-secondary">//</span> Relevamiento en Territorio</h1>
           </div>
-          <div className="filtro-cuadricula">
-            <label style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Filtrar por cuadrícula</label>
-            <select value={cuadriculaFiltro} onChange={e => setCuadriculaFiltro(e.target.value)}>
+          <div className="filtros-territoriales">
+            <div className="filtro-cuadricula">
+              <label htmlFor="filtro-barrio" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Filtrar por barrio</label>
+              <select
+                id="filtro-barrio"
+                value={barrioFiltro}
+                onChange={(e) => {
+                  setBarrioFiltro(e.target.value);
+                  setCuadriculaFiltro('');
+                }}
+              >
+                <option value="">Todos</option>
+                {barrios.map((barrio) => <option key={barrio} value={barrio}>{barrio}</option>)}
+              </select>
+            </div>
+            <div className="filtro-cuadricula">
+              <label htmlFor="filtro-cuadricula" style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>Filtrar por cuadrícula</label>
+              <select
+                id="filtro-cuadricula"
+                value={cuadriculaFiltro}
+                onChange={e => setCuadriculaFiltro(e.target.value)}
+              >
               <option value="">Todas</option>
-              {[1,2,3,4,5].map(n => <option key={n} value={n}>Cuad. {n}</option>)}
-            </select>
+                {cuadriculasFiltradas.map(({ id, cuadricula }) => (
+                  <option key={id} value={cuadricula}>Cuad. {cuadricula}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </header>
 
@@ -86,6 +134,7 @@ function PaginaPromotora() {
           <div className="mapa-contenedor">
             <MapaPromotora
               puntos={personas}
+              barrioSeleccionado={barrioFiltro}
               cuadriculaSeleccionada={cuadriculaFiltro}
               onSeleccionarPunto={manejarSeleccionPunto}
             />
@@ -114,6 +163,7 @@ function PaginaPromotora() {
             <div className="formulario-cuerpo">
               <FormularioPromotora
                 coordenadas={coordenadas}
+                cuadriculas={cuadriculas}
                 onGuardar={manejarGuardar}
                 guardando={guardando}
               />

@@ -1,0 +1,18 @@
+# Plantilla para backend/src/main/resources/application-local.properties.
+# Activar con: --spring.profiles.active=local
+# Antes de usarla, el pom.xml debe incluir PostgreSQL JDBC y los módulos Flyway PostgreSQL.
+
+spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5433/salita}
+spring.datasource.username=${DB_USER:salita_app}
+spring.datasource.password=${DB_PASSWORD}
+spring.datasource.driver-class-name=org.postgresql.Driver
+
+spring.jpa.hibernate.ddl-auto=validate
+spring.jpa.open-in-view=false
+spring.jpa.show-sql=false
+spring.jpa.properties.hibernate.default_schema=app
+
+spring.flyway.enabled=true
+spring.flyway.locations=classpath:db/migration
+spring.flyway.schemas=app
+spring.flyway.default-schema=app

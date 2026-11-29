@@ -1,7 +1,7 @@
 // src/components/FormularioPromotora.jsx
 import { useState } from 'react';
 
-function FormularioPromotora({ coordenadas, onGuardar }) {
+function FormularioPromotora({ coordenadas, cuadriculas, onGuardar }) {
   const [form, setForm] = useState({
     // Datos barriales
     barrio: '',
@@ -35,8 +35,15 @@ function FormularioPromotora({ coordenadas, onGuardar }) {
   const [guardando, setGuardando] = useState(false);
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm(prev => ({
+      ...prev,
+      [name]: value,
+      ...(name === 'barrio' ? { cuadricula: '' } : {}),
+    }));
   };
+
+  const cuadriculasDelBarrio = cuadriculas.filter(({ barrio }) => barrio === form.barrio);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -80,9 +87,9 @@ function FormularioPromotora({ coordenadas, onGuardar }) {
             <label>Barrio *</label>
             <select name="barrio" value={form.barrio} onChange={handleChange} required>
               <option value="">Seleccione...</option>
-              <option value="San Lorenzo">San Lorenzo</option>
-              <option value="Dock Sud">Dock Sud</option>
-              <option value="Nueva Ana">Nueva Ana</option>
+              {[...new Set(cuadriculas.map(({ barrio }) => barrio))]
+                .sort((a, b) => a.localeCompare(b, 'es'))
+                .map(barrio => <option key={barrio} value={barrio}>{barrio}</option>)}
             </select>
           </div>
           <div className="campo-brutal">
@@ -91,9 +98,17 @@ function FormularioPromotora({ coordenadas, onGuardar }) {
           </div>
           <div className="campo-brutal">
             <label>Cuadrícula *</label>
-            <select name="cuadricula" value={form.cuadricula} onChange={handleChange} required>
+            <select
+              name="cuadricula"
+              value={form.cuadricula}
+              onChange={handleChange}
+              required
+              disabled={!form.barrio || cuadriculasDelBarrio.length === 0}
+            >
               <option value="">Seleccione...</option>
-              {[1,2,3,4,5,6,7,8].map(n => <option key={n} value={n}>{n}</option>)}
+              {cuadriculasDelBarrio.map(({ id, cuadricula }) => (
+                <option key={id} value={cuadricula}>{cuadricula}</option>
+              ))}
             </select>
           </div>
           <div className="campo-brutal">

@@ -1,6 +1,10 @@
 package com.salita.cooperativa.backend.relevamiento;
 
 import org.springframework.web.bind.annotation.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
+import jakarta.validation.Valid;
 
 import java.util.List;
 
@@ -9,9 +13,14 @@ import java.util.List;
 public class PromotoraController {
 
     private final PersonaRepository personaRepository;
+    private final CuadriculaRepository cuadriculaRepository;
 
-    public PromotoraController(PersonaRepository personaRepository) {
+    public PromotoraController(
+            PersonaRepository personaRepository,
+            CuadriculaRepository cuadriculaRepository
+    ) {
         this.personaRepository = personaRepository;
+        this.cuadriculaRepository = cuadriculaRepository;
     }
 
     @PostMapping("/visitas")
@@ -52,5 +61,30 @@ public class PromotoraController {
     @GetMapping("/visitas")
     public List<Persona> listar() {
         return personaRepository.findAll();
+    }
+
+    @GetMapping("/cuadriculas")
+    public List<Cuadricula> listarCuadriculas(
+            @RequestParam(required = false) String barrio
+    ) {
+        if (barrio == null || barrio.isBlank()) {
+            return cuadriculaRepository.findAllByOrderByBarrioAscCuadriculaAsc();
+        }
+        return cuadriculaRepository.findAllByBarrioIgnoreCaseOrderByCuadriculaAsc(barrio);
+    }
+
+    @PostMapping("/cuadriculas")
+    public ResponseEntity<Cuadricula> crearCuadricula(@Valid @RequestBody CuadriculaRequest request) {
+        String barrio = request.barrio().trim();
+        String cuadricula = request.cuadricula().trim();
+
+        if (cuadriculaRepository.existsByBarrioIgnoreCaseAndCuadriculaIgnoreCase(barrio, cuadricula)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "La cuadrícula ya existe en ese barrio.");
+        }
+
+        Cuadricula nuevaCuadricula = new Cuadricula();
+        nuevaCuadricula.setBarrio(barrio);
+        nuevaCuadricula.setCuadricula(cuadricula);
+        return ResponseEntity.status(HttpStatus.CREATED).body(cuadriculaRepository.save(nuevaCuadricula));
     }
 }

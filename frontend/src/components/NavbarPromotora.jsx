@@ -3,7 +3,7 @@ function NavbarPromotora() {
     <header className="navbar-brutal">
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <div className="navbar-logo">
-          <span>Salita Cooperativa</span>
+          <span>Cuadrilla de trabajadores Informáticos</span>
           <span className="badge">Comunitaria</span>
         </div>
         <nav className="navbar-links">

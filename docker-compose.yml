@@ -1,0 +1,28 @@
+name: sistema-salita
+
+services:
+  db:
+    image: postgis/postgis:18-3.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-salita}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?Definí POSTGRES_ADMIN_USER en el archivo .env}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Definí POSTGRES_ADMIN_PASSWORD en el archivo .env}
+      APP_DB_USER: ${APP_DB_USER:?Definí APP_DB_USER en el archivo .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Definí APP_DB_PASSWORD en el archivo .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      # PostgreSQL 18 usa /var/lib/postgresql como ruta de datos del volumen.
+      - salita_postgis_data:/var/lib/postgresql
+      - ./database/init/01-create-app-role.sh:/docker-entrypoint-initdb.d/01-create-app-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  salita_postgis_data:
+    name: sistema-salita-postgis-data

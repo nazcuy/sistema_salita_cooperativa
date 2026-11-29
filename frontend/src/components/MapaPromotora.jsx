@@ -23,7 +23,7 @@ function ClickHandler({ onSeleccionarPunto, setMarcadorTemporal }) {
   return null;
 }
 
-function MapaPromotora({ puntos, cuadriculaSeleccionada, onSeleccionarPunto }) {
+function MapaPromotora({ puntos, barrioSeleccionado, cuadriculaSeleccionada, onSeleccionarPunto }) {
   const [marcadorTemporal, setMarcadorTemporal] = useState(null);
 
   // Ejemplo de manzanas con cuadrícula
@@ -63,6 +63,10 @@ function MapaPromotora({ puntos, cuadriculaSeleccionada, onSeleccionarPunto }) {
   const manzanasFiltradas = cuadriculaSeleccionada
     ? manzanas.filter((m) => m.cuadricula === cuadriculaSeleccionada)
     : manzanas;
+  const puntosFiltrados = puntos.filter((punto) => (
+    (!barrioSeleccionado || punto.barrio === barrioSeleccionado)
+    && (!cuadriculaSeleccionada || punto.cuadricula === cuadriculaSeleccionada)
+  ));
 
   return (
     <MapContainer center={[-34.6037, -58.3816]} zoom={14} style={{ height: '480px', width: '100%' }}>
@@ -83,7 +87,7 @@ function MapaPromotora({ puntos, cuadriculaSeleccionada, onSeleccionarPunto }) {
         />
       ))}
 
-      {puntos.map((p, index) => (
+      {puntosFiltrados.map((p, index) => (
         <Marker key={index} position={[p.lat, p.lng]} />
       ))}
 

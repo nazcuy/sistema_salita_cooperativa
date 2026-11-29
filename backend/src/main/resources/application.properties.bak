@@ -1,0 +1,12 @@
+spring.application.name=backend
+spring.datasource.url=jdbc:h2:mem:relevamiento
+spring.datasource.driver-class-name=org.h2.Driver
+spring.datasource.username=sa
+spring.datasource.password=
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.h2.console.enabled=true
+server.port=8080
+
+# Desactivamos Flyway por ahora (no hay migraciones todavía)
+spring.flyway.enabled=false

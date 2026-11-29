@@ -1,0 +1,67 @@
+# ================================
+# Secretos y configuracion local
+# ================================
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Configuracion local de Spring Boot
+**/application-local.properties
+**/application-*.local.properties
+
+# Claves y secretos locales
+secrets/
+*.pem
+*.key
+
+# ================================
+# Java / Maven / Spring Boot
+# ================================
+**/target/
+**/build/
+*.class
+hs_err_pid*
+replay_pid*
+
+# ================================
+# React / Node / pnpm / Vite
+# ================================
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/coverage/
+**/.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ================================
+# Python
+# ================================
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ================================
+# Datos locales de Docker / PostgreSQL
+# ================================
+**/pgdata/
+**/postgres-data/
+**/docker-data/
+
+# ================================
+# IDE y sistema operativo
+# ================================
+**/.idea/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini

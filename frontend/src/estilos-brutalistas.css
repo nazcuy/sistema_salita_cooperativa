@@ -23,8 +23,8 @@ button { font-family: inherit; cursor: pointer; }
 }
 .navbar-logo {
   display: flex; align-items: center; gap: 8px;
-  background: #022e40; color: #fff;
-  padding: 8px 16px;
+  background: #fddb00; color: #fff;
+  padding: 8px 14px;
   border: 2px solid #022e40;
   box-shadow: 3px 3px 0 0 #001824;
   font-family: 'Space Grotesk', sans-serif;
@@ -84,6 +84,9 @@ button { font-family: inherit; cursor: pointer; }
 /* ===== SELECTOR DE CUADRÍCULA ===== */
 .filtro-cuadricula {
   display: flex; flex-direction: column; gap: 4px;
+}
+.filtros-territoriales {
+  display: flex; flex-wrap: wrap; gap: 12px;
 }
 .filtro-cuadricula select {
   background: #fff; border: 2px solid #022e40;
