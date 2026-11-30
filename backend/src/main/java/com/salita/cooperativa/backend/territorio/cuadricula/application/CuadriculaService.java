@@ -6,6 +6,7 @@ import com.salita.cooperativa.backend.territorio.cuadricula.application.dto.Cuad
 import com.salita.cooperativa.backend.territorio.cuadricula.application.dto.CuadriculaResponse;
 import com.salita.cooperativa.backend.territorio.cuadricula.domain.Cuadricula;
 import com.salita.cooperativa.backend.territorio.cuadricula.infrastructure.persistence.CuadriculaRepository;
+import com.salita.cooperativa.backend.territorio.manzana.infrastructure.persistence.ManzanaRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -20,13 +21,16 @@ public class CuadriculaService {
 
     private final CuadriculaRepository cuadriculaRepository;
     private final BarrioRepository barrioRepository;
+    private final ManzanaRepository manzanaRepository;
 
     public CuadriculaService(
             CuadriculaRepository cuadriculaRepository,
-            BarrioRepository barrioRepository
+            BarrioRepository barrioRepository,
+            ManzanaRepository manzanaRepository
     ) {
         this.cuadriculaRepository = cuadriculaRepository;
         this.barrioRepository = barrioRepository;
+        this.manzanaRepository = manzanaRepository;
     }
 
     @Transactional(readOnly = true)
@@ -94,6 +98,13 @@ public class CuadriculaService {
     public CuadriculaResponse desactivar(Long id) {
 
         Cuadricula cuadricula = buscarActiva(id);
+
+        if (manzanaRepository.existsByCuadricula_IdAndActivoTrue(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se puede desactivar la cuadrícula porque tiene manzanas activas"
+            );
+        }
 
         cuadricula.setActivo(false);
 
