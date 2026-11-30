@@ -11,18 +11,19 @@ import java.util.Optional;
 
 public interface PersonaRepository extends JpaRepository<Persona, Long> {
 
+    List<Persona> findByActivoTrueOrderByApellidosAscNombresAsc();
+
     @Query("""
             SELECT p
             FROM Persona p
             WHERE p.activo = true
               AND (
-                    :busqueda IS NULL
-                    OR LOWER(p.nombres) LIKE LOWER(CONCAT('%', :busqueda, '%'))
+                    LOWER(p.nombres) LIKE LOWER(CONCAT('%', :busqueda, '%'))
                     OR LOWER(p.apellidos) LIKE LOWER(CONCAT('%', :busqueda, '%'))
                   )
             ORDER BY p.apellidos ASC, p.nombres ASC
             """)
-    List<Persona> listarActivas(@Param("busqueda") String busqueda);
+    List<Persona> buscarActivas(@Param("busqueda") String busqueda);
 
     @Query("""
             SELECT p

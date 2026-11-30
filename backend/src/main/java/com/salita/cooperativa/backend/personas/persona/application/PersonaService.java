@@ -35,8 +35,16 @@ public class PersonaService {
 
         String busquedaNormalizada = normalizarOpcional(busqueda);
 
-        return personaRepository.listarActivas(busquedaNormalizada)
-                .stream()
+        List<Persona> personas;
+
+        if (busquedaNormalizada == null) {
+            personas = personaRepository
+                    .findByActivoTrueOrderByApellidosAscNombresAsc();
+        } else {
+            personas = personaRepository.buscarActivas(busquedaNormalizada);
+        }
+
+        return personas.stream()
                 .map(this::convertirAResponse)
                 .toList();
     }
@@ -87,8 +95,8 @@ public class PersonaService {
         Persona persona = buscarActiva(id);
 
         // Finaliza los contactos vigentes para conservar su historial.
-        List<PersonaContacto> contactos =
-                contactoRepository.listarVigentesPorPersona(id);
+        List<PersonaContacto> contactos
+                = contactoRepository.listarVigentesPorPersona(id);
 
         LocalDate hoy = LocalDate.now();
 
