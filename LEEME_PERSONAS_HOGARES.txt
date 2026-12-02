@@ -1,0 +1,67 @@
+ENTREGA - MODULOS PERSONAS Y HOGARES
+====================================
+
+Contenido
+--------
+- frontend/src/features/hogares/services/hogarService.js
+- frontend/src/features/hogares/pages/HogaresPage.jsx
+- frontend/src/features/personas/services/personaService.js
+- frontend/src/features/personas/pages/PersonasPage.jsx
+- frontend/src/styles/index.css (estilos agregados al final)
+
+Instalación
+-----------
+Extraer el ZIP desde la raíz del proyecto sistema_salita_cooperativa y
+sobrescribir los archivos cuando Windows lo solicite.
+
+Si se usa PowerShell desde la raíz del proyecto:
+
+  $zip = Get-ChildItem "$HOME\Downloads" -Filter "entrega_personas_hogares.zip" -File | Select-Object -First 1
+  Expand-Archive -LiteralPath $zip.FullName -DestinationPath . -Force
+
+Ejecución
+---------
+Backend:
+  Set-Location .\backend
+  .\mvnw.cmd spring-boot:run "-Dspring-boot.run.jvmArguments=-Duser.timezone=America/Argentina/Buenos_Aires"
+
+Frontend (otra terminal):
+  Set-Location .\frontend
+  pnpm dev
+
+Rutas
+-----
+- http://localhost:5173/personas
+- http://localhost:5173/hogares
+
+Funcionalidad incluida
+----------------------
+HOGARES
+- Listado de hogares activos y filtro por casa.
+- Alta con casa activa, código y observaciones.
+- Ficha con ubicación territorial completa.
+- Desactivación con confirmación; no elimina el registro.
+
+PERSONAS
+- Búsqueda de personas activas por nombre/apellido.
+- Alta, edición y desactivación con confirmación.
+- Contactos: alta, reemplazo histórico y finalización.
+- Vínculos con hogares: alta, consulta histórica y finalización.
+- Si el backend devuelve requiereConfirmacion=true, se presenta el mensaje y
+  los otros hogares vigentes. La segunda solicitud se envía únicamente cuando
+  el usuario pulsa Confirmar vinculación.
+
+Notas de contrato
+-----------------
+- Se usan los nombres exactos de HogarVinculacionResumen e
+  IntegranteHogarResultado informados para este desarrollo.
+- La API actual no expone un endpoint para listar integrantes desde un hogar.
+  Por ese motivo, las pertenencias se administran desde la ficha de persona;
+  no se hace una consulta N+1 ni se presenta una composición ficticia.
+- El backend no se modifica en esta entrega.
+
+Validación realizada
+--------------------
+Se verificó el parseo de todos los archivos JS/JSX del frontend y la existencia
+ de sus imports relativos. No se ejecutó pnpm build porque este entorno no
+ contiene node_modules.

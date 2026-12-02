@@ -334,3 +334,235 @@ button:disabled { cursor: not-allowed; opacity: .62; }
   .dialog-actions { flex-direction: column-reverse; }
   .dialog-actions .button { width: 100%; }
 }
+
+/* Territorio: navegación jerárquica Barrio > Cuadrícula > Manzana */
+.territory-level-done { color: #fff; background: #245b39; border-color: #245b39; }
+.territory-level-done > span { color: #fff; background: #36764d; }
+.territory-level-done strong { color: #fff; }
+.territory-hierarchy-grid { display: grid; grid-template-columns: minmax(245px, .95fr) minmax(230px, .9fr) minmax(245px, 1fr); align-items: start; gap: 14px; }
+.territory-hierarchy-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.territory-hierarchy-column > .territory-panel { box-shadow: 4px 4px 0 var(--ink); }
+.territory-child-panel { display: flex; flex-direction: column; min-height: 100%; }
+.territory-child-panel .territory-panel-heading h2 { font-size: 19px; }
+.child-create-button { width: 100%; min-height: 39px; margin: 15px 0 12px; padding: 7px 10px; font-size: 10px; }
+.child-create-button .material-symbols-outlined { font-size: 17px; }
+.child-empty-state { flex: 1; min-height: 190px; padding: 18px 12px; border-top: 1px solid #e1e4e2; }
+.child-entity-list { display: flex; flex-direction: column; max-height: 340px; overflow: auto; border-top: 1px solid #e1e4e2; }
+.child-entity-item { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 57px; padding: 8px 6px; text-align: left; background: #fff; border: 0; border-bottom: 1px solid #e1e4e2; transition: background .12s ease; }
+.child-entity-item:hover { background: #f7f5f0; }
+.child-entity-item-active { background: #fff5ef; box-shadow: inset 4px 0 0 var(--red); }
+.child-entity-index { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; color: var(--ink); background: var(--yellow); border: 1px solid var(--ink); font: 700 12px 'Space Grotesk', sans-serif; }
+.child-entity-copy { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.child-entity-copy strong { overflow: hidden; color: var(--ink); font: 700 11px 'Space Grotesk', sans-serif; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.child-entity-copy small { color: #748087; font-size: 9px; }
+.child-entity-arrow { color: #849197; font-size: 19px; }
+.child-entity-item-active .child-entity-arrow { color: var(--red); }
+.child-selected-detail { margin-top: 15px; padding: 12px; background: #f8f6f1; border: 1px solid #c9ceca; }
+.child-selected-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.child-selected-heading > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.child-selected-heading > div > span { color: #788288; font: 700 8px 'Space Grotesk', sans-serif; letter-spacing: .1em; }
+.child-selected-heading > div > strong { color: var(--ink); font: 700 14px 'Space Grotesk', sans-serif; text-transform: uppercase; }
+.child-detail-row { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid #e1e1da; font-size: 10px; }
+.child-detail-row span { color: #788288; text-transform: uppercase; }
+.child-detail-row strong { color: var(--ink); text-align: right; }
+.child-rule-note { margin: 9px 0 0; color: #697277; font-size: 9px; line-height: 1.5; }
+.child-deactivate-button { display: flex; width: 100%; min-height: 35px; margin-top: 12px; padding: 6px 8px; font-size: 9px; }
+.territory-parent-context { display: flex; align-items: center; gap: 11px; margin: 14px 0; padding: 12px; background: #f2f0ec; border: 1px solid #d0ccc4; }
+.territory-parent-context > .material-symbols-outlined { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; color: #fff; background: var(--ink-2); font-size: 20px; }
+.territory-parent-context > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.territory-parent-context span:not(.material-symbols-outlined) { color: #788288; font: 700 8px 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.territory-parent-context strong { overflow-wrap: anywhere; color: var(--ink); font: 700 12px 'Space Grotesk', sans-serif; text-transform: uppercase; }
+.territory-parent-context small { color: #748087; font-size: 9px; }
+.territory-form-hint { display: flex; align-items: flex-start; gap: 8px; margin: -4px 0 15px; padding: 10px; color: #5e625d; background: #fff8d1; border: 1px solid #b6a84b; font-size: 10px; line-height: 1.5; }
+.territory-form-hint > .material-symbols-outlined { flex: 0 0 auto; color: var(--red); font-size: 17px; }
+
+@media (max-width: 1320px) {
+  .territory-hierarchy-grid { grid-template-columns: minmax(240px, .9fr) minmax(225px, .85fr); }
+  .territory-hierarchy-grid > .territory-child-panel:last-child { grid-column: 2; }
+  .territory-hierarchy-column { grid-row: span 2; }
+}
+@media (max-width: 900px) {
+  .territory-hierarchy-grid { grid-template-columns: 1fr; }
+  .territory-hierarchy-grid > .territory-child-panel:last-child { grid-column: auto; }
+  .territory-hierarchy-column { grid-row: auto; }
+  .territory-child-panel { min-height: auto; }
+}
+
+
+/* Territorio: expansión de la jerarquía hasta Cuadra y Frente */
+.territory-hierarchy-grid-five {
+  grid-template-columns: minmax(225px, 1.08fr) repeat(4, minmax(195px, 1fr));
+  align-items: stretch;
+}
+.territory-hierarchy-grid-five > .territory-hierarchy-column,
+.territory-hierarchy-grid-five > .territory-child-panel {
+  min-width: 0;
+}
+.territory-hierarchy-grid-five > .territory-child-panel {
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.territory-hierarchy-grid-five .territory-panel-heading h2 {
+  font-size: 18px;
+}
+.territory-hierarchy-grid-five .child-entity-copy strong {
+  font-size: 10px;
+}
+.territory-hierarchy-grid-five .child-detail-row {
+  align-items: flex-start;
+}
+.territory-hierarchy-grid-five .child-detail-row strong {
+  max-width: 62%;
+  overflow-wrap: anywhere;
+}
+.territory-metrics-expanded {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.territory-metrics-expanded .territory-metric-card {
+  min-width: 0;
+}
+.territory-metrics-expanded .territory-metric-card > div > span {
+  line-height: 1.35;
+}
+.territory-dialog .form-field small {
+  display: block;
+  margin-top: 5px;
+  color: #788288;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+@media (max-width: 1720px) {
+  .territory-hierarchy-grid-five {
+    grid-template-columns: minmax(245px, 1fr) repeat(2, minmax(235px, 1fr));
+  }
+  .territory-hierarchy-grid-five > .territory-hierarchy-column {
+    grid-row: span 2;
+  }
+  .territory-hierarchy-grid-five > .territory-child-panel:last-child {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 1120px) {
+  .territory-hierarchy-grid-five {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .territory-hierarchy-grid-five > .territory-hierarchy-column {
+    grid-row: auto;
+  }
+  .territory-hierarchy-grid-five > .territory-hierarchy-column,
+  .territory-hierarchy-grid-five > .territory-child-panel {
+    min-height: 0;
+  }
+  .territory-metrics-expanded {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .territory-hierarchy-grid-five {
+    grid-template-columns: 1fr;
+  }
+  .territory-metrics-expanded {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .territory-metrics-expanded {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Territorio: sexto nivel, Casa */
+.territory-hierarchy-grid-six {
+  grid-template-columns: minmax(220px, 1.05fr) repeat(5, minmax(172px, 1fr));
+  align-items: stretch;
+}
+.territory-hierarchy-grid-six > .territory-hierarchy-column,
+.territory-hierarchy-grid-six > .territory-child-panel {
+  min-width: 0;
+}
+.territory-hierarchy-grid-six > .territory-child-panel {
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.territory-hierarchy-grid-six .territory-panel-heading h2 {
+  font-size: 17px;
+}
+.territory-hierarchy-grid-six .child-entity-copy strong {
+  font-size: 10px;
+}
+.territory-hierarchy-grid-six .child-detail-row {
+  align-items: flex-start;
+}
+.territory-hierarchy-grid-six .child-detail-row strong {
+  max-width: 62%;
+  overflow-wrap: anywhere;
+}
+.territory-metrics-expanded {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.territory-metrics-expanded .territory-metric-card {
+  min-width: 0;
+}
+.territory-metrics-expanded .territory-metric-card > div > span {
+  line-height: 1.35;
+}
+
+@media (max-width: 1900px) {
+  .territory-hierarchy-grid-six {
+    grid-template-columns: minmax(245px, 1fr) repeat(2, minmax(220px, 1fr));
+  }
+  .territory-hierarchy-grid-six > .territory-hierarchy-column {
+    grid-row: span 3;
+  }
+}
+
+@media (max-width: 1250px) {
+  .territory-hierarchy-grid-six {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .territory-hierarchy-grid-six > .territory-hierarchy-column {
+    grid-row: auto;
+  }
+  .territory-metrics-expanded {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .territory-hierarchy-grid-six {
+    grid-template-columns: 1fr;
+  }
+  .territory-metrics-expanded {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .territory-metrics-expanded {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Personas y hogares */
+.form-field select, .territory-dialog .form-field select { width: 100%; min-height: 44px; padding: 9px 11px; color: var(--ink); background: #fff; border: 1px solid #85959a; outline: none; font: 13px 'Work Sans', sans-serif; }
+.form-field select:focus, .territory-dialog .form-field select:focus { border: 2px solid var(--red); box-shadow: 2px 2px 0 rgb(178 35 0 / 15%); }
+.person-subsection { margin-top: 25px; padding-top: 20px; border-top: 2px solid #dce1e0; }
+.person-subsection .section-heading h2 { font-size: 19px; }
+.person-record-list { display: flex; flex-direction: column; border-top: 1px solid #dce1e0; }
+.person-record { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 8px; border-bottom: 1px solid #dce1e0; }
+.person-record > div:first-child { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.person-record > div:first-child strong { color: var(--ink); font: 700 12px 'Space Grotesk', sans-serif; overflow-wrap: anywhere; }
+.person-record > div:first-child span { color: #748087; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.person-record > div:last-child { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.button-small { min-height: 31px; padding: 5px 8px; font-size: 9px; }
+.history-pill { padding: 5px 7px; color: #667176; background: #f0f1ef; border: 1px solid #cbd1cf; font: 700 9px 'Space Grotesk', sans-serif; }
+.form-check { display: flex; align-items: center; gap: 9px; margin: 7px 0 15px; color: var(--ink); font-size: 12px; }
+.form-check input { width: 17px; height: 17px; accent-color: var(--red); }
+.multiple-household-list { display: flex; flex-direction: column; gap: 8px; margin: 13px 0 17px; padding: 0; list-style: none; }
+.multiple-household-list li { display: flex; flex-direction: column; gap: 4px; padding: 11px; background: #fff8d1; border: 1px solid #c9b94c; }
+.multiple-household-list strong { color: var(--ink); font: 700 11px 'Space Grotesk', sans-serif; }
+.multiple-household-list span { color: #5e686c; font-size: 11px; line-height: 1.4; }
+@media (max-width: 620px) { .person-record { align-items: flex-start; flex-direction: column; } .person-record > div:last-child { flex-wrap: wrap; } }

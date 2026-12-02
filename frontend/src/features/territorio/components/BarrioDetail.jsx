@@ -46,8 +46,8 @@ function BarrioDetail({ barrio, onDeactivate, deactivating }) {
       <div className="barrio-detail-note">
         <span className="material-symbols-outlined" aria-hidden="true">account_tree</span>
         <div>
-          <strong>Próximo nivel: cuadrículas</strong>
-          <p>La estructura inferior se habilitará al integrar su consulta y administración con la API correspondiente.</p>
+          <strong>Estructura del barrio</strong>
+          <p>Las cuadrículas de este barrio se administran en el panel siguiente. No se puede desactivar el barrio mientras conserve cuadrículas activas.</p>
         </div>
       </div>
 
