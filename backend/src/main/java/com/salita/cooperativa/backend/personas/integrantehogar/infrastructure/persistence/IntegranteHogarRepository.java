@@ -32,4 +32,8 @@ public interface IntegranteHogarRepository
             Long id,
             Long personaId
     );
+
+    List<IntegranteHogar> findByHogar_IdAndFechaHastaIsNullOrderByIdAsc(
+            Long hogarId
+    );
 }

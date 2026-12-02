@@ -1,0 +1,364 @@
+package com.salita.cooperativa.backend.respuestas.application;
+
+import com.salita.cooperativa.backend.formularios.domain.*;
+import com.salita.cooperativa.backend.formularios.infrastructure.persistence.*;
+import com.salita.cooperativa.backend.personas.integrantehogar.domain.IntegranteHogar;
+import com.salita.cooperativa.backend.personas.integrantehogar.infrastructure.persistence.IntegranteHogarRepository;
+import com.salita.cooperativa.backend.relevamientos.domain.*;
+import com.salita.cooperativa.backend.relevamientos.infrastructure.persistence.RelevamientoRepository;
+import com.salita.cooperativa.backend.seguridad.application.AutorizacionService;
+import com.salita.cooperativa.backend.respuestas.application.dto.*;
+import com.salita.cooperativa.backend.respuestas.domain.*;
+import com.salita.cooperativa.backend.respuestas.infrastructure.persistence.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import java.time.OffsetDateTime;
+import java.util.*;
+
+@Service
+@Transactional
+public class RespuestaService {
+    private final RespuestaRepository respuestaRepository;
+    private final RespuestaOpcionRepository respuestaOpcionRepository;
+    private final RelevamientoRepository relevamientoRepository;
+    private final PreguntaRepository preguntaRepository;
+    private final PreguntaOpcionRepository preguntaOpcionRepository;
+    private final IntegranteHogarRepository integranteHogarRepository;
+    private final AutorizacionService autorizacionService;
+
+    public RespuestaService(
+        RespuestaRepository respuestaRepository,
+        RespuestaOpcionRepository respuestaOpcionRepository,
+        RelevamientoRepository relevamientoRepository,
+        PreguntaRepository preguntaRepository,
+        PreguntaOpcionRepository preguntaOpcionRepository,
+        IntegranteHogarRepository integranteHogarRepository,
+        AutorizacionService autorizacionService
+    ) {
+        this.respuestaRepository = respuestaRepository;
+        this.respuestaOpcionRepository = respuestaOpcionRepository;
+        this.relevamientoRepository = relevamientoRepository;
+        this.preguntaRepository = preguntaRepository;
+        this.preguntaOpcionRepository = preguntaOpcionRepository;
+        this.integranteHogarRepository = integranteHogarRepository;
+        this.autorizacionService = autorizacionService;
+    }
+
+    @Transactional(readOnly = true)
+    public List<RespuestaResponse> listar(Long relevamientoId, Long usuarioActorId) {
+        Relevamiento relevamiento = buscarRelevamiento(relevamientoId);
+        autorizacionService.exigirLecturaRelevamiento(
+                usuarioActorId, relevamiento.getVisita().getCuadrilla().getId()
+        );
+        return respuestaRepository.findByRelevamientoIdOrderByIdAsc(relevamientoId)
+            .stream().map(this::convertirAResponse).toList();
+    }
+
+    public RespuestaResponse guardar(Long relevamientoId, Long preguntaId,
+                                     RespuestaGuardarRequest request,
+                                     Long usuarioActorId) {
+        Relevamiento relevamiento = buscarRelevamiento(relevamientoId);
+        autorizacionService.exigirAccesoCuadrilla(
+                usuarioActorId, relevamiento.getVisita().getCuadrilla().getId()
+        );
+        validarBorrador(relevamiento);
+        Pregunta pregunta = buscarPreguntaDeVersion(relevamiento, preguntaId);
+        Long integranteHogarId = validarAlcance(
+            relevamiento, pregunta, request.integranteHogarId()
+        );
+        validarValorSegunTipo(pregunta, request);
+
+        Respuesta respuesta = buscarExistente(
+            relevamientoId, preguntaId, integranteHogarId
+        ).orElseGet(Respuesta::new);
+        respuesta.setRelevamientoId(relevamiento.getId());
+        respuesta.setHogarId(relevamiento.getHogar().getId());
+        respuesta.setFormularioVersionId(relevamiento.getFormularioVersion().getId());
+        respuesta.setPreguntaId(pregunta.getId());
+        respuesta.setIntegranteHogarId(integranteHogarId);
+        respuesta.limpiarValores();
+        aplicarValor(respuesta, pregunta, request);
+
+        Respuesta guardada = respuestaRepository.saveAndFlush(respuesta);
+        respuestaOpcionRepository.deleteByRespuestaId(guardada.getId());
+        respuestaOpcionRepository.flush();
+
+        if (pregunta.getTipoRespuesta() == TipoRespuesta.SELECCION_MULTIPLE) {
+            List<RespuestaOpcion> selecciones = new ArrayList<>();
+            for (Long opcionId : request.opcionesIds()) {
+                RespuestaOpcion seleccion = new RespuestaOpcion();
+                seleccion.setRespuestaId(guardada.getId());
+                seleccion.setPreguntaId(pregunta.getId());
+                seleccion.setPreguntaOpcionId(opcionId);
+                selecciones.add(seleccion);
+            }
+            respuestaOpcionRepository.saveAll(selecciones);
+            respuestaOpcionRepository.flush();
+        }
+        return convertirAResponse(guardada);
+    }
+
+    public void eliminar(Long relevamientoId, Long preguntaId, Long integranteHogarId,
+                         Long usuarioActorId) {
+        Relevamiento relevamiento = buscarRelevamiento(relevamientoId);
+        autorizacionService.exigirAccesoCuadrilla(
+                usuarioActorId, relevamiento.getVisita().getCuadrilla().getId()
+        );
+        validarBorrador(relevamiento);
+        Pregunta pregunta = buscarPreguntaDeVersion(relevamiento, preguntaId);
+        Long destino = validarAlcance(relevamiento, pregunta, integranteHogarId);
+        Respuesta respuesta = buscarExistente(relevamientoId, preguntaId, destino)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "No existe una respuesta para esa pregunta y destinatario"
+            ));
+        respuestaOpcionRepository.deleteByRespuestaId(respuesta.getId());
+        respuestaOpcionRepository.flush();
+        respuestaRepository.delete(respuesta);
+        respuestaRepository.flush();
+    }
+
+    public void enviarARevision(Long relevamientoId, Long usuarioActorId) {
+        Relevamiento relevamiento = buscarRelevamiento(relevamientoId);
+        autorizacionService.exigirAccesoCuadrilla(
+                usuarioActorId, relevamiento.getVisita().getCuadrilla().getId()
+        );
+        validarBorrador(relevamiento);
+        List<Pregunta> preguntas = preguntaRepository
+            .findByFormularioVersion_IdOrderByOrdenAsc(
+                relevamiento.getFormularioVersion().getId()
+            );
+        List<Respuesta> respuestas =
+            respuestaRepository.findByRelevamientoIdOrderByIdAsc(relevamientoId);
+        List<IntegranteHogar> integrantes = integranteHogarRepository
+            .findByHogar_IdAndFechaHastaIsNullOrderByIdAsc(
+                relevamiento.getHogar().getId()
+            );
+        List<String> faltantes = new ArrayList<>();
+
+        for (Pregunta pregunta : preguntas) {
+            if (!pregunta.isObligatoria()) continue;
+            if (pregunta.getAlcance() == AlcancePregunta.HOGAR) {
+                if (!estaRespondida(buscarEnLista(respuestas, pregunta.getId(), null))) {
+                    faltantes.add(pregunta.getCodigo() + " (hogar)");
+                }
+            } else {
+                if (integrantes.isEmpty()) {
+                    faltantes.add(pregunta.getCodigo() + " (el hogar no tiene integrantes vigentes)");
+                    continue;
+                }
+                for (IntegranteHogar integrante : integrantes) {
+                    if (!estaRespondida(buscarEnLista(
+                        respuestas, pregunta.getId(), integrante.getId()
+                    ))) {
+                        faltantes.add(pregunta.getCodigo()
+                            + " (integrante_hogar " + integrante.getId() + ")");
+                    }
+                }
+            }
+        }
+
+        if (!faltantes.isEmpty()) {
+            String detalle = String.join(", ", faltantes);
+            if (detalle.length() > 1500) detalle = detalle.substring(0, 1500) + "...";
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "No se puede enviar a revisión. Faltan respuestas obligatorias: " + detalle
+            );
+        }
+        relevamiento.setEstado(EstadoRelevamiento.EN_REVISION);
+        relevamiento.setFechaHoraFin(OffsetDateTime.now());
+        relevamientoRepository.saveAndFlush(relevamiento);
+    }
+
+    private Pregunta buscarPreguntaDeVersion(Relevamiento relevamiento, Long preguntaId) {
+        return preguntaRepository.findByIdAndFormularioVersion_Id(
+            preguntaId, relevamiento.getFormularioVersion().getId()
+        ).orElseThrow(() -> new ResponseStatusException(
+            HttpStatus.NOT_FOUND,
+            "La pregunta no pertenece a la versión del formulario de este relevamiento"
+        ));
+    }
+
+    private Long validarAlcance(Relevamiento relevamiento, Pregunta pregunta,
+                                Long integranteHogarId) {
+        if (pregunta.getAlcance() == AlcancePregunta.HOGAR) {
+            if (integranteHogarId != null) {
+                throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "La pregunta corresponde al hogar y no debe indicar un integrante"
+                );
+            }
+            return null;
+        }
+        if (integranteHogarId == null) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "La pregunta corresponde a una persona. Debe indicar integranteHogarId"
+            );
+        }
+        IntegranteHogar integrante = integranteHogarRepository.findById(integranteHogarId)
+            .filter(IntegranteHogar::isVigente)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No se encontró un integrante vigente del hogar con ese ID"
+            ));
+        if (!integrante.getHogar().getId().equals(relevamiento.getHogar().getId())) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "El integrante seleccionado no pertenece al hogar del relevamiento"
+            );
+        }
+        return integranteHogarId;
+    }
+
+    private void validarValorSegunTipo(Pregunta pregunta, RespuestaGuardarRequest request) {
+        int valores = 0;
+        if (request.valorTexto() != null) valores++;
+        if (request.valorNumero() != null) valores++;
+        if (request.valorFecha() != null) valores++;
+        if (request.valorBooleano() != null) valores++;
+        if (request.opcionUnicaId() != null) valores++;
+        if (request.opcionesIds() != null) valores++;
+        if (valores != 1) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Debe enviar exactamente un tipo de valor de respuesta"
+            );
+        }
+
+        switch (pregunta.getTipoRespuesta()) {
+            case TEXTO -> {
+                if (request.valorTexto() == null || request.valorTexto().isBlank()) {
+                    throw valorIncompatible();
+                }
+            }
+            case NUMERO -> {
+                if (request.valorNumero() == null) throw valorIncompatible();
+            }
+            case FECHA -> {
+                if (request.valorFecha() == null) throw valorIncompatible();
+            }
+            case BOOLEANO -> {
+                if (request.valorBooleano() == null) throw valorIncompatible();
+            }
+            case SELECCION_UNICA -> {
+                if (request.opcionUnicaId() == null) throw valorIncompatible();
+                validarOpcion(request.opcionUnicaId(), pregunta.getId());
+            }
+            case SELECCION_MULTIPLE -> {
+                List<Long> ids = request.opcionesIds();
+                if (ids == null || ids.isEmpty()) throw valorIncompatible();
+                if (new HashSet<>(ids).size() != ids.size()) {
+                    throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "No se puede seleccionar dos veces la misma opción"
+                    );
+                }
+                for (Long id : ids) {
+                    if (id == null || id <= 0) {
+                        throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "Los IDs de las opciones deben ser positivos"
+                        );
+                    }
+                    validarOpcion(id, pregunta.getId());
+                }
+            }
+        }
+    }
+
+    private void validarOpcion(Long opcionId, Long preguntaId) {
+        preguntaOpcionRepository.findByIdAndPregunta_Id(opcionId, preguntaId)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "La opción seleccionada no pertenece a la pregunta indicada"
+            ));
+    }
+
+    private void aplicarValor(Respuesta respuesta, Pregunta pregunta,
+                              RespuestaGuardarRequest request) {
+        switch (pregunta.getTipoRespuesta()) {
+            case TEXTO -> respuesta.setValorTexto(request.valorTexto().trim());
+            case NUMERO -> respuesta.setValorNumero(request.valorNumero());
+            case FECHA -> respuesta.setValorFecha(request.valorFecha());
+            case BOOLEANO -> respuesta.setValorBooleano(request.valorBooleano());
+            case SELECCION_UNICA -> respuesta.setOpcionUnicaId(request.opcionUnicaId());
+            case SELECCION_MULTIPLE -> { /* Se persiste en respuesta_opcion. */ }
+        }
+    }
+
+    private Optional<Respuesta> buscarExistente(Long relevamientoId, Long preguntaId,
+                                                Long integranteHogarId) {
+        if (integranteHogarId == null) {
+            return respuestaRepository
+                .findByRelevamientoIdAndPreguntaIdAndIntegranteHogarIdIsNull(
+                    relevamientoId, preguntaId
+                );
+        }
+        return respuestaRepository
+            .findByRelevamientoIdAndPreguntaIdAndIntegranteHogarId(
+                relevamientoId, preguntaId, integranteHogarId
+            );
+    }
+
+    private Respuesta buscarEnLista(List<Respuesta> respuestas, Long preguntaId,
+                                    Long integranteHogarId) {
+        return respuestas.stream()
+            .filter(r -> r.getPreguntaId().equals(preguntaId))
+            .filter(r -> Objects.equals(r.getIntegranteHogarId(), integranteHogarId))
+            .findFirst().orElse(null);
+    }
+
+    private boolean estaRespondida(Respuesta respuesta) {
+        if (respuesta == null) return false;
+        if (respuesta.getValorTexto() != null && !respuesta.getValorTexto().isBlank()) return true;
+        if (respuesta.getValorNumero() != null) return true;
+        if (respuesta.getValorFecha() != null) return true;
+        if (respuesta.getValorBooleano() != null) return true;
+        if (respuesta.getOpcionUnicaId() != null) return true;
+        return respuestaOpcionRepository.countByRespuestaId(respuesta.getId()) > 0;
+    }
+
+    private ResponseStatusException valorIncompatible() {
+        return new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "El valor enviado no coincide con el tipo de respuesta de la pregunta"
+        );
+    }
+
+    private Relevamiento buscarRelevamiento(Long id) {
+        if (id == null || id <= 0) {
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "El ID del relevamiento debe ser positivo"
+            );
+        }
+        return relevamientoRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "No se encontró un relevamiento con ese ID"
+            ));
+    }
+
+    private void validarBorrador(Relevamiento relevamiento) {
+        if (relevamiento.getEstado() != EstadoRelevamiento.BORRADOR) {
+            throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Solo se pueden modificar respuestas de relevamientos en estado BORRADOR"
+            );
+        }
+    }
+
+    private RespuestaResponse convertirAResponse(Respuesta respuesta) {
+        Pregunta pregunta = preguntaRepository.findById(respuesta.getPreguntaId())
+            .orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR, "No se pudo recuperar la pregunta"
+            ));
+        List<Long> opciones = respuestaOpcionRepository
+            .findByRespuestaIdOrderByPreguntaOpcionIdAsc(respuesta.getId())
+            .stream().map(RespuestaOpcion::getPreguntaOpcionId).toList();
+        return new RespuestaResponse(
+            respuesta.getId(), respuesta.getRelevamientoId(), pregunta.getId(),
+            pregunta.getCodigo(), pregunta.getEnunciado(), pregunta.getTipoRespuesta(),
+            pregunta.getAlcance(), respuesta.getIntegranteHogarId(),
+            respuesta.getValorTexto(), respuesta.getValorNumero(), respuesta.getValorFecha(),
+            respuesta.getValorBooleano(), respuesta.getOpcionUnicaId(), opciones
+        );
+    }
+}
