@@ -16,361 +16,284 @@ import com.salita.cooperativa.backend.formularios.infrastructure.persistence.Pre
 import com.salita.cooperativa.backend.formularios.infrastructure.persistence.PreguntaRepository;
 import com.salita.cooperativa.backend.seguridad.domain.Usuario;
 import com.salita.cooperativa.backend.seguridad.infrastructure.persistence.UsuarioRepository;
-
+import java.time.OffsetDateTime;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.OffsetDateTime;
-import java.util.List;
-
 @Service
 @Transactional
 public class FormularioVersionService {
 
-    private final FormularioRepository formularioRepository;
-    private final FormularioVersionRepository versionRepository;
-    private final PreguntaRepository preguntaRepository;
-    private final PreguntaOpcionRepository opcionRepository;
-    private final UsuarioRepository usuarioRepository;
+  private final FormularioRepository formularioRepository;
+  private final FormularioVersionRepository versionRepository;
+  private final PreguntaRepository preguntaRepository;
+  private final PreguntaOpcionRepository opcionRepository;
+  private final UsuarioRepository usuarioRepository;
 
-    public FormularioVersionService(
-            FormularioRepository formularioRepository,
-            FormularioVersionRepository versionRepository,
-            PreguntaRepository preguntaRepository,
-            PreguntaOpcionRepository opcionRepository,
-            UsuarioRepository usuarioRepository
-    ) {
-        this.formularioRepository = formularioRepository;
-        this.versionRepository = versionRepository;
-        this.preguntaRepository = preguntaRepository;
-        this.opcionRepository = opcionRepository;
-        this.usuarioRepository = usuarioRepository;
+  public FormularioVersionService(
+      FormularioRepository formularioRepository,
+      FormularioVersionRepository versionRepository,
+      PreguntaRepository preguntaRepository,
+      PreguntaOpcionRepository opcionRepository,
+      UsuarioRepository usuarioRepository) {
+    this.formularioRepository = formularioRepository;
+    this.versionRepository = versionRepository;
+    this.preguntaRepository = preguntaRepository;
+    this.opcionRepository = opcionRepository;
+    this.usuarioRepository = usuarioRepository;
+  }
+
+  @Transactional(readOnly = true)
+  public List<FormularioVersionResponse> listar(Long formularioId) {
+
+    buscarFormularioActivo(formularioId);
+
+    return versionRepository.findByFormulario_IdOrderByNumeroVersionDesc(formularioId).stream()
+        .map(this::convertirAResponse)
+        .toList();
+  }
+
+  public FormularioVersionResponse crear(Long formularioId, String instrucciones, Long usuarioId) {
+
+    // Bloquea el formulario mientras se calcula el siguiente número.
+    Formulario formulario =
+        formularioRepository
+            .buscarActivoConBloqueo(formularioId)
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro un formulario activo con ese ID"));
+
+    Usuario usuario =
+        usuarioRepository
+            .findById(usuarioId)
+            .filter(Usuario::isActivo)
+            .orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.UNAUTHORIZED, "El usuario autenticado no esta disponible"));
+
+    List<FormularioVersion> anteriores = versionRepository.findByFormulario_IdOrderByNumeroVersionDesc(formularioId);
+
+    FormularioVersion anterior = anteriores.isEmpty() ? null : anteriores.get(0);
+
+    int siguienteNumero = anterior == null ? 1 : anterior.getNumeroVersion() + 1;
+
+    FormularioVersion nueva = new FormularioVersion();
+
+    nueva.setFormulario(formulario);
+    nueva.setNumeroVersion(siguienteNumero);
+    nueva.setEstado(EstadoVersionFormulario.BORRADOR);
+    nueva.setCreadaPor(usuario);
+
+    String instruccionesIniciales = instrucciones;
+
+    if (instruccionesIniciales == null && anterior != null) {
+      instruccionesIniciales = anterior.getInstrucciones();
     }
 
-    @Transactional(readOnly = true)
-    public List<FormularioVersionResponse> listar(Long formularioId) {
+    nueva.setInstrucciones(normalizarOpcional(instruccionesIniciales));
 
-        buscarFormularioActivo(formularioId);
+    FormularioVersion guardada = versionRepository.saveAndFlush(nueva);
 
-        return versionRepository
-                .findByFormulario_IdOrderByNumeroVersionDesc(formularioId)
-                .stream()
-                .map(this::convertirAResponse)
-                .toList();
+    if (anterior != null) {
+      copiarPreguntas(anterior, guardada);
     }
 
-    public FormularioVersionResponse crear(
-            Long formularioId,
-            String instrucciones,
-            Long usuarioId
-    ) {
+    return convertirAResponse(guardada);
+  }
 
-        // Bloquea el formulario mientras se calcula el siguiente número.
-        Formulario formulario = formularioRepository
-                .buscarActivoConBloqueo(formularioId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No se encontro un formulario activo con ese ID"
-                ));
+  @Transactional(readOnly = true)
+  public FormularioVersionDetalleResponse obtenerDetalle(Long formularioId, Long versionId) {
 
-        Usuario usuario = usuarioRepository.findById(usuarioId)
-                .filter(Usuario::isActivo)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED,
-                        "El usuario autenticado no esta disponible"
-                ));
+    FormularioVersion version = buscarVersion(formularioId, versionId);
 
-        List<FormularioVersion> anteriores =
-                versionRepository
-                        .findByFormulario_IdOrderByNumeroVersionDesc(formularioId);
+    List<PreguntaResponse> preguntas =
+        preguntaRepository.findByFormularioVersion_IdOrderByOrdenAsc(versionId).stream()
+            .map(this::convertirPreguntaAResponse)
+            .toList();
 
-        FormularioVersion anterior =
-                anteriores.isEmpty() ? null : anteriores.get(0);
+    return new FormularioVersionDetalleResponse(
+        version.getId(),
+        version.getFormulario().getId(),
+        version.getNumeroVersion(),
+        version.getInstrucciones(),
+        version.getEstado(),
+        version.getFechaPublicacion(),
+        version.getCreadaPor().getId(),
+        version.getCreadaPor().getNombreUsuario(),
+        preguntas,
+        version.getCreatedAt(),
+        version.getUpdatedAt());
+  }
 
-        int siguienteNumero = anterior == null
-                ? 1
-                : anterior.getNumeroVersion() + 1;
+  public FormularioVersionResponse actualizarInstrucciones(Long formularioId, Long versionId, String instrucciones) {
 
-        FormularioVersion nueva = new FormularioVersion();
+    FormularioVersion version = buscarBorrador(formularioId, versionId);
 
-        nueva.setFormulario(formulario);
-        nueva.setNumeroVersion(siguienteNumero);
-        nueva.setEstado(EstadoVersionFormulario.BORRADOR);
-        nueva.setCreadaPor(usuario);
+    version.setInstrucciones(normalizarOpcional(instrucciones));
 
-        String instruccionesIniciales = instrucciones;
+    return convertirAResponse(versionRepository.saveAndFlush(version));
+  }
 
-        if (instruccionesIniciales == null && anterior != null) {
-            instruccionesIniciales = anterior.getInstrucciones();
-        }
+  public FormularioVersionResponse publicar(Long formularioId, Long versionId) {
 
-        nueva.setInstrucciones(normalizarOpcional(instruccionesIniciales));
+    FormularioVersion version = buscarBorrador(formularioId, versionId);
 
-        FormularioVersion guardada =
-                versionRepository.saveAndFlush(nueva);
+    List<Pregunta> preguntas = preguntaRepository.findByFormularioVersion_IdOrderByOrdenAsc(versionId);
 
-        if (anterior != null) {
-            copiarPreguntas(anterior, guardada);
-        }
-
-        return convertirAResponse(guardada);
+    if (preguntas.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "No se puede publicar un formulario sin preguntas");
     }
 
-    @Transactional(readOnly = true)
-    public FormularioVersionDetalleResponse obtenerDetalle(
-            Long formularioId,
-            Long versionId
-    ) {
+    for (Pregunta pregunta : preguntas) {
 
-        FormularioVersion version = buscarVersion(formularioId, versionId);
+      boolean esSeleccion =
+          pregunta.getTipoRespuesta() == TipoRespuesta.SELECCION_UNICA
+              || pregunta.getTipoRespuesta() == TipoRespuesta.SELECCION_MULTIPLE;
 
-        List<PreguntaResponse> preguntas =
-                preguntaRepository
-                        .findByFormularioVersion_IdOrderByOrdenAsc(versionId)
-                        .stream()
-                        .map(this::convertirPreguntaAResponse)
-                        .toList();
+      if (esSeleccion && opcionRepository.findByPregunta_IdOrderByOrdenAsc(pregunta.getId()).isEmpty()) {
 
-        return new FormularioVersionDetalleResponse(
-                version.getId(),
-                version.getFormulario().getId(),
-                version.getNumeroVersion(),
-                version.getInstrucciones(),
-                version.getEstado(),
-                version.getFechaPublicacion(),
-                version.getCreadaPor().getId(),
-                version.getCreadaPor().getNombreUsuario(),
-                preguntas,
-                version.getCreatedAt(),
-                version.getUpdatedAt()
-        );
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT, "La pregunta '" + pregunta.getCodigo() + "' necesita al menos una opcion");
+      }
     }
 
-    public FormularioVersionResponse actualizarInstrucciones(
-            Long formularioId,
-            Long versionId,
-            String instrucciones
-    ) {
+    version.setEstado(EstadoVersionFormulario.PUBLICADA);
+    version.setFechaPublicacion(OffsetDateTime.now());
 
-        FormularioVersion version = buscarBorrador(formularioId, versionId);
+    return convertirAResponse(versionRepository.saveAndFlush(version));
+  }
 
-        version.setInstrucciones(normalizarOpcional(instrucciones));
+  public FormularioVersionResponse retirar(Long formularioId, Long versionId) {
 
-        return convertirAResponse(
-                versionRepository.saveAndFlush(version)
-        );
+    FormularioVersion version = buscarVersion(formularioId, versionId);
+
+    if (version.getEstado() != EstadoVersionFormulario.PUBLICADA) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se pueden retirar versiones publicadas");
     }
 
-    public FormularioVersionResponse publicar(
-            Long formularioId,
-            Long versionId
-    ) {
+    version.setEstado(EstadoVersionFormulario.RETIRADA);
 
-        FormularioVersion version = buscarBorrador(formularioId, versionId);
+    return convertirAResponse(versionRepository.saveAndFlush(version));
+  }
 
-        List<Pregunta> preguntas =
-                preguntaRepository
-                        .findByFormularioVersion_IdOrderByOrdenAsc(versionId);
+  private void copiarPreguntas(FormularioVersion anterior, FormularioVersion nueva) {
 
-        if (preguntas.isEmpty()) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "No se puede publicar un formulario sin preguntas"
-            );
-        }
+    List<Pregunta> preguntasAnteriores = preguntaRepository.findByFormularioVersion_IdOrderByOrdenAsc(anterior.getId());
 
-        for (Pregunta pregunta : preguntas) {
+    for (Pregunta anteriorPregunta : preguntasAnteriores) {
 
-            boolean esSeleccion =
-                    pregunta.getTipoRespuesta() == TipoRespuesta.SELECCION_UNICA
-                    || pregunta.getTipoRespuesta() == TipoRespuesta.SELECCION_MULTIPLE;
+      Pregunta nuevaPregunta = new Pregunta();
 
-            if (esSeleccion
-                    && opcionRepository
-                    .findByPregunta_IdOrderByOrdenAsc(pregunta.getId())
-                    .isEmpty()) {
+      nuevaPregunta.setFormularioVersion(nueva);
+      nuevaPregunta.setCodigo(anteriorPregunta.getCodigo());
+      nuevaPregunta.setEnunciado(anteriorPregunta.getEnunciado());
+      nuevaPregunta.setTextoAyuda(anteriorPregunta.getTextoAyuda());
+      nuevaPregunta.setTipoRespuesta(anteriorPregunta.getTipoRespuesta());
+      nuevaPregunta.setAlcance(anteriorPregunta.getAlcance());
+      nuevaPregunta.setOrden(anteriorPregunta.getOrden());
+      nuevaPregunta.setObligatoria(anteriorPregunta.isObligatoria());
 
-                throw new ResponseStatusException(
-                        HttpStatus.CONFLICT,
-                        "La pregunta '" + pregunta.getCodigo()
-                                + "' necesita al menos una opcion"
-                );
-            }
-        }
+      Pregunta preguntaGuardada = preguntaRepository.saveAndFlush(nuevaPregunta);
 
-        version.setEstado(EstadoVersionFormulario.PUBLICADA);
-        version.setFechaPublicacion(OffsetDateTime.now());
+      List<PreguntaOpcion> opcionesAnteriores =
+          opcionRepository.findByPregunta_IdOrderByOrdenAsc(anteriorPregunta.getId());
 
-        return convertirAResponse(
-                versionRepository.saveAndFlush(version)
-        );
+      for (PreguntaOpcion anteriorOpcion : opcionesAnteriores) {
+
+        PreguntaOpcion nuevaOpcion = new PreguntaOpcion();
+
+        nuevaOpcion.setPregunta(preguntaGuardada);
+        nuevaOpcion.setCodigo(anteriorOpcion.getCodigo());
+        nuevaOpcion.setEtiqueta(anteriorOpcion.getEtiqueta());
+        nuevaOpcion.setOrden(anteriorOpcion.getOrden());
+
+        opcionRepository.save(nuevaOpcion);
+      }
     }
 
-    public FormularioVersionResponse retirar(
-            Long formularioId,
-            Long versionId
-    ) {
+    opcionRepository.flush();
+  }
 
-        FormularioVersion version = buscarVersion(formularioId, versionId);
+  private FormularioVersion buscarVersion(Long formularioId, Long versionId) {
 
-        if (version.getEstado() != EstadoVersionFormulario.PUBLICADA) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Solo se pueden retirar versiones publicadas"
-            );
-        }
+    buscarFormularioActivo(formularioId);
 
-        version.setEstado(EstadoVersionFormulario.RETIRADA);
+    return versionRepository
+        .findByIdAndFormulario_Id(versionId, formularioId)
+        .orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro esa version dentro del formulario"));
+  }
 
-        return convertirAResponse(
-                versionRepository.saveAndFlush(version)
-        );
+  private FormularioVersion buscarBorrador(Long formularioId, Long versionId) {
+
+    FormularioVersion version = buscarVersion(formularioId, versionId);
+
+    if (version.getEstado() != EstadoVersionFormulario.BORRADOR) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Solo se pueden modificar versiones en estado BORRADOR");
     }
 
-    private void copiarPreguntas(
-            FormularioVersion anterior,
-            FormularioVersion nueva
-    ) {
+    return version;
+  }
 
-        List<Pregunta> preguntasAnteriores =
-                preguntaRepository
-                        .findByFormularioVersion_IdOrderByOrdenAsc(anterior.getId());
+  private Formulario buscarFormularioActivo(Long id) {
 
-        for (Pregunta anteriorPregunta : preguntasAnteriores) {
+    return formularioRepository
+        .findByIdAndActivoTrue(id)
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro un formulario activo con ese ID"));
+  }
 
-            Pregunta nuevaPregunta = new Pregunta();
+  private FormularioVersionResponse convertirAResponse(FormularioVersion version) {
 
-            nuevaPregunta.setFormularioVersion(nueva);
-            nuevaPregunta.setCodigo(anteriorPregunta.getCodigo());
-            nuevaPregunta.setEnunciado(anteriorPregunta.getEnunciado());
-            nuevaPregunta.setTextoAyuda(anteriorPregunta.getTextoAyuda());
-            nuevaPregunta.setTipoRespuesta(anteriorPregunta.getTipoRespuesta());
-            nuevaPregunta.setAlcance(anteriorPregunta.getAlcance());
-            nuevaPregunta.setOrden(anteriorPregunta.getOrden());
-            nuevaPregunta.setObligatoria(anteriorPregunta.isObligatoria());
+    return new FormularioVersionResponse(
+        version.getId(),
+        version.getFormulario().getId(),
+        version.getNumeroVersion(),
+        version.getInstrucciones(),
+        version.getEstado(),
+        version.getFechaPublicacion(),
+        version.getCreadaPor().getId(),
+        version.getCreadaPor().getNombreUsuario(),
+        version.getCreatedAt(),
+        version.getUpdatedAt());
+  }
 
-            Pregunta preguntaGuardada =
-                    preguntaRepository.saveAndFlush(nuevaPregunta);
+  private PreguntaResponse convertirPreguntaAResponse(Pregunta pregunta) {
 
-            List<PreguntaOpcion> opcionesAnteriores =
-                    opcionRepository
-                            .findByPregunta_IdOrderByOrdenAsc(anteriorPregunta.getId());
+    List<PreguntaOpcionResponse> opciones =
+        opcionRepository.findByPregunta_IdOrderByOrdenAsc(pregunta.getId()).stream()
+            .map(opcion ->
+                new PreguntaOpcionResponse(
+                    opcion.getId(),
+                    pregunta.getId(),
+                    opcion.getCodigo(),
+                    opcion.getEtiqueta(),
+                    opcion.getOrden(),
+                    opcion.getCreatedAt()))
+            .toList();
 
-            for (PreguntaOpcion anteriorOpcion : opcionesAnteriores) {
+    return new PreguntaResponse(
+        pregunta.getId(),
+        pregunta.getFormularioVersion().getId(),
+        pregunta.getCodigo(),
+        pregunta.getEnunciado(),
+        pregunta.getTextoAyuda(),
+        pregunta.getTipoRespuesta(),
+        pregunta.getAlcance(),
+        pregunta.getOrden(),
+        pregunta.isObligatoria(),
+        opciones,
+        pregunta.getCreatedAt(),
+        pregunta.getUpdatedAt());
+  }
 
-                PreguntaOpcion nuevaOpcion = new PreguntaOpcion();
+  private String normalizarOpcional(String valor) {
 
-                nuevaOpcion.setPregunta(preguntaGuardada);
-                nuevaOpcion.setCodigo(anteriorOpcion.getCodigo());
-                nuevaOpcion.setEtiqueta(anteriorOpcion.getEtiqueta());
-                nuevaOpcion.setOrden(anteriorOpcion.getOrden());
-
-                opcionRepository.save(nuevaOpcion);
-            }
-        }
-
-        opcionRepository.flush();
+    if (valor == null || valor.isBlank()) {
+      return null;
     }
 
-    private FormularioVersion buscarVersion(
-            Long formularioId,
-            Long versionId
-    ) {
-
-        buscarFormularioActivo(formularioId);
-
-        return versionRepository
-                .findByIdAndFormulario_Id(versionId, formularioId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No se encontro esa version dentro del formulario"
-                ));
-    }
-
-    private FormularioVersion buscarBorrador(
-            Long formularioId,
-            Long versionId
-    ) {
-
-        FormularioVersion version = buscarVersion(formularioId, versionId);
-
-        if (version.getEstado() != EstadoVersionFormulario.BORRADOR) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Solo se pueden modificar versiones en estado BORRADOR"
-            );
-        }
-
-        return version;
-    }
-
-    private Formulario buscarFormularioActivo(Long id) {
-
-        return formularioRepository.findByIdAndActivoTrue(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No se encontro un formulario activo con ese ID"
-                ));
-    }
-
-    private FormularioVersionResponse convertirAResponse(
-            FormularioVersion version
-    ) {
-
-        return new FormularioVersionResponse(
-                version.getId(),
-                version.getFormulario().getId(),
-                version.getNumeroVersion(),
-                version.getInstrucciones(),
-                version.getEstado(),
-                version.getFechaPublicacion(),
-                version.getCreadaPor().getId(),
-                version.getCreadaPor().getNombreUsuario(),
-                version.getCreatedAt(),
-                version.getUpdatedAt()
-        );
-    }
-
-    private PreguntaResponse convertirPreguntaAResponse(Pregunta pregunta) {
-
-        List<PreguntaOpcionResponse> opciones =
-                opcionRepository
-                        .findByPregunta_IdOrderByOrdenAsc(pregunta.getId())
-                        .stream()
-                        .map(opcion -> new PreguntaOpcionResponse(
-                                opcion.getId(),
-                                pregunta.getId(),
-                                opcion.getCodigo(),
-                                opcion.getEtiqueta(),
-                                opcion.getOrden(),
-                                opcion.getCreatedAt()
-                        ))
-                        .toList();
-
-        return new PreguntaResponse(
-                pregunta.getId(),
-                pregunta.getFormularioVersion().getId(),
-                pregunta.getCodigo(),
-                pregunta.getEnunciado(),
-                pregunta.getTextoAyuda(),
-                pregunta.getTipoRespuesta(),
-                pregunta.getAlcance(),
-                pregunta.getOrden(),
-                pregunta.isObligatoria(),
-                opciones,
-                pregunta.getCreatedAt(),
-                pregunta.getUpdatedAt()
-        );
-    }
-
-    private String normalizarOpcional(String valor) {
-
-        if (valor == null || valor.isBlank()) {
-            return null;
-        }
-
-        return valor.trim();
-    }
+    return valor.trim();
+  }
 }

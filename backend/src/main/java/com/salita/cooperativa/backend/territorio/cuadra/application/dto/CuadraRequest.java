@@ -5,15 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
 public record CuadraRequest(
-
-        @NotNull(message = "La manzana es obligatoria")
-        @Positive(message = "El ID de la manzana debe ser positivo")
+    @NotNull(message = "La manzana es obligatoria") @Positive(message = "El ID de la manzana debe ser positivo")
         Long manzanaId,
-
-        @NotBlank(message = "El lado es obligatorio")
-        String lado,
-
-        String nombreOriginalCalle
-
-) {
-}
+    @NotBlank(message = "El lado es obligatorio") String lado,
+    String nombreOriginalCalle) {}

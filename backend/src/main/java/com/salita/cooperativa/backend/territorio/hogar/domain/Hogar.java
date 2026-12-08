@@ -1,98 +1,95 @@
 package com.salita.cooperativa.backend.territorio.hogar.domain;
 
 import com.salita.cooperativa.backend.territorio.casa.domain.Casa;
-
 import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "hogar", schema = "app")
 public class Hogar {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "casa_id", nullable = false)
-    private Casa casa;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "casa_id", nullable = false)
+  private Casa casa;
 
-    @Column(name = "codigo", nullable = false, length = 30)
-    private String codigo;
+  @Column(name = "codigo", nullable = false, length = 30)
+  private String codigo;
 
-    @Column(name = "observaciones")
-    private String observaciones;
+  @Column(name = "observaciones")
+  private String observaciones;
 
-    @Column(name = "activo", nullable = false)
-    private boolean activo = true;
+  @Column(name = "activo", nullable = false)
+  private boolean activo = true;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private OffsetDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt;
+  @Column(name = "updated_at", nullable = false)
+  private OffsetDateTime updatedAt;
 
-    public Hogar() {
+  public Hogar() {}
+
+  @PrePersist
+  protected void alCrear() {
+    OffsetDateTime ahora = OffsetDateTime.now();
+
+    if (createdAt == null) {
+      createdAt = ahora;
     }
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
+    updatedAt = ahora;
+  }
 
-        if (createdAt == null) {
-            createdAt = ahora;
-        }
+  @PreUpdate
+  protected void alActualizar() {
+    updatedAt = OffsetDateTime.now();
+  }
 
-        updatedAt = ahora;
-    }
+  public Long getId() {
+    return id;
+  }
 
-    @PreUpdate
-    protected void alActualizar() {
-        updatedAt = OffsetDateTime.now();
-    }
+  public Casa getCasa() {
+    return casa;
+  }
 
-    public Long getId() {
-        return id;
-    }
+  public void setCasa(Casa casa) {
+    this.casa = casa;
+  }
 
-    public Casa getCasa() {
-        return casa;
-    }
+  public String getCodigo() {
+    return codigo;
+  }
 
-    public void setCasa(Casa casa) {
-        this.casa = casa;
-    }
+  public void setCodigo(String codigo) {
+    this.codigo = codigo;
+  }
 
-    public String getCodigo() {
-        return codigo;
-    }
+  public String getObservaciones() {
+    return observaciones;
+  }
 
-    public void setCodigo(String codigo) {
-        this.codigo = codigo;
-    }
+  public void setObservaciones(String observaciones) {
+    this.observaciones = observaciones;
+  }
 
-    public String getObservaciones() {
-        return observaciones;
-    }
+  public boolean isActivo() {
+    return activo;
+  }
 
-    public void setObservaciones(String observaciones) {
-        this.observaciones = observaciones;
-    }
+  public void setActivo(boolean activo) {
+    this.activo = activo;
+  }
 
-    public boolean isActivo() {
-        return activo;
-    }
+  public OffsetDateTime getCreatedAt() {
+    return createdAt;
+  }
 
-    public void setActivo(boolean activo) {
-        this.activo = activo;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
 }

@@ -19,6 +19,7 @@
 
     <properties>
         <java.version>21</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jjwt.version>0.12.6</jjwt.version>
         <mapstruct.version>1.6.3</mapstruct.version>
         <poi.version>5.3.0</poi.version>
@@ -48,26 +49,19 @@
         <!-- ============================================ -->
         <!-- Base de datos                                -->
         <!-- ============================================ -->
-        <!-- PostgreSQL -->
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
         </dependency>
-
-        <!-- Flyway para Spring Boot 4 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
-
-        <!-- Soporte de Flyway para PostgreSQL -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
-
-        <!-- Hibernate Spatial: soporte geográfico -->
         <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-spatial</artifactId>
@@ -102,16 +96,11 @@
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
-
-        <!-- Mapeo entidad <-> DTO -->
         <dependency>
             <groupId>org.mapstruct</groupId>
             <artifactId>mapstruct</artifactId>
             <version>${mapstruct.version}</version>
         </dependency>
-
-        <!-- Documentación automática de la API (Swagger UI) -->
-        <!-- Accesible en: http://localhost:8080/swagger-ui.html -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -179,12 +168,10 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <annotationProcessorPaths>
-                        <!-- Lombok -->
                         <path>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
                         </path>
-                        <!-- MapStruct -->
                         <path>
                             <groupId>org.mapstruct</groupId>
                             <artifactId>mapstruct-processor</artifactId>
@@ -211,4 +198,90 @@
             </plugin>
         </plugins>
     </build>
+
+    <!--
+      Herramientas de calidad aisladas en un perfil.
+      No alteran el comportamiento de "clean verify" ni bloquean
+      la compilación mientras se realiza el primer diagnóstico.
+    -->
+    <profiles>
+        <profile>
+            <id>quality</id>
+            <build>
+                <plugins>
+                    <!-- Convenciones y posibles defectos de estilo -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-checkstyle-plugin</artifactId>
+                        <version>3.6.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>com.puppycrawl.tools</groupId>
+                                <artifactId>checkstyle</artifactId>
+                                <version>14.5.0</version>
+                            </dependency>
+                        </dependencies>
+                        <configuration>
+                            <configLocation>${project.basedir}/config/checkstyle/checkstyle.xml</configLocation>
+                            <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                            <consoleOutput>true</consoleOutput>
+                            <linkXRef>false</linkXRef>
+                        </configuration>
+                    </plugin>
+
+                    <!-- Buenas prácticas y errores potenciales -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-pmd-plugin</artifactId>
+                        <version>3.28.0</version>
+                        <configuration>
+                            <rulesets>
+                                <ruleset>${project.basedir}/config/pmd/ruleset.xml</ruleset>
+                            </rulesets>
+                            <includeTests>false</includeTests>
+                            <printFailingErrors>true</printFailingErrors>
+                        </configuration>
+                    </plugin>
+
+                    <!-- Análisis de bytecode para detectar defectos -->
+                    <plugin>
+                        <groupId>com.github.spotbugs</groupId>
+                        <artifactId>spotbugs-maven-plugin</artifactId>
+                        <version>4.10.5.0</version>
+                        <configuration>
+                            <effort>Max</effort>
+                            <threshold>Medium</threshold>
+                            <htmlOutput>true</htmlOutput>
+                            <xmlOutput>true</xmlOutput>
+                            <outputDirectory>${project.build.directory}/quality/spotbugs-report</outputDirectory>
+                            <xmlOutputDirectory>${project.build.directory}/quality/spotbugs-xml</xmlOutputDirectory>
+                        </configuration>
+                    </plugin>
+
+                    <!-- Formato consistente; check no modifica archivos -->
+                    <plugin>
+                        <groupId>com.diffplug.spotless</groupId>
+                        <artifactId>spotless-maven-plugin</artifactId>
+                        <version>3.12.0</version>
+                        <configuration>
+                            <java>
+                                <includes>
+                                    <include>src/main/java/**/*.java</include>
+                                    <include>src/test/java/**/*.java</include>
+                                </includes>
+                                <googleJavaFormat>
+                                    <version>2.0.0</version>
+                                    <style>GOOGLE</style>
+                                    <maxLineLength>120</maxLineLength>
+                                    <formatJavadoc>false</formatJavadoc>
+                                    <reorderImports>false</reorderImports>
+                                    <cleanup>false</cleanup>
+                                </googleJavaFormat>
+                            </java>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

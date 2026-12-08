@@ -6,77 +6,58 @@ import com.salita.cooperativa.backend.seguridad.domain.Usuario;
 import com.salita.cooperativa.backend.seguridad.infrastructure.persistence.UsuarioRepository;
 import com.salita.cooperativa.backend.seguridad.infrastructure.security.JwtService;
 import com.salita.cooperativa.backend.seguridad.infrastructure.security.UsuarioPrincipal;
-
+import java.time.OffsetDateTime;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.OffsetDateTime;
-
 @Service
 @Transactional
 public class AuthService {
 
-    private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final JwtService jwtService;
+  private final UsuarioRepository usuarioRepository;
+  private final PasswordEncoder passwordEncoder;
+  private final JwtService jwtService;
 
-    public AuthService(
-            UsuarioRepository usuarioRepository,
-            PasswordEncoder passwordEncoder,
-            JwtService jwtService
-    ) {
-        this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
+  public AuthService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    this.usuarioRepository = usuarioRepository;
+    this.passwordEncoder = passwordEncoder;
+    this.jwtService = jwtService;
+  }
+
+  public LoginResponse iniciarSesion(LoginRequest request) {
+
+    Usuario usuario =
+        usuarioRepository
+            .findByNombreUsuarioIgnoreCase(request.nombreUsuario().trim())
+            .orElseThrow(this::credencialesInvalidas);
+
+    if (!usuario.isActivo() || !passwordEncoder.matches(request.password(), usuario.getPasswordHash())) {
+
+      throw credencialesInvalidas();
     }
 
-    public LoginResponse iniciarSesion(LoginRequest request) {
+    usuario.setUltimoAcceso(OffsetDateTime.now());
 
-        Usuario usuario = usuarioRepository
-                .findByNombreUsuarioIgnoreCase(
-                        request.nombreUsuario().trim()
-                )
-                .orElseThrow(this::credencialesInvalidas);
+    usuarioRepository.saveAndFlush(usuario);
 
-        if (!usuario.isActivo()
-                || !passwordEncoder.matches(
-                        request.password(),
-                        usuario.getPasswordHash()
-                )) {
+    UsuarioPrincipal principal = new UsuarioPrincipal(usuario);
 
-            throw credencialesInvalidas();
-        }
+    String token = jwtService.generarToken(principal);
 
-        usuario.setUltimoAcceso(OffsetDateTime.now());
+    return new LoginResponse(
+        token,
+        "Bearer",
+        jwtService.getDuracionSegundos(),
+        usuario.getId(),
+        usuario.getNombreUsuario(),
+        usuario.getRoles().stream().map(Enum::name).sorted().toList());
+  }
 
-        usuarioRepository.saveAndFlush(usuario);
+  private ResponseStatusException credencialesInvalidas() {
 
-        UsuarioPrincipal principal = new UsuarioPrincipal(usuario);
-
-        String token = jwtService.generarToken(principal);
-
-        return new LoginResponse(
-                token,
-                "Bearer",
-                jwtService.getDuracionSegundos(),
-                usuario.getId(),
-                usuario.getNombreUsuario(),
-                usuario.getRoles()
-                        .stream()
-                        .map(Enum::name)
-                        .sorted()
-                        .toList()
-        );
-    }
-
-    private ResponseStatusException credencialesInvalidas() {
-
-        return new ResponseStatusException(
-                HttpStatus.UNAUTHORIZED,
-                "Usuario o contraseña incorrectos"
-        );
-    }
+    return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario o contraseña incorrectos");
+  }
 }

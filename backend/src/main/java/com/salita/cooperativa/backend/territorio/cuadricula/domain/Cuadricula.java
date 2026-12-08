@@ -2,85 +2,83 @@ package com.salita.cooperativa.backend.territorio.cuadricula.domain;
 
 import com.salita.cooperativa.backend.territorio.barrio.domain.Barrio;
 import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "cuadricula", schema = "app")
 public class Cuadricula {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "barrio_id", nullable = false)
-    private Barrio barrio;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "barrio_id", nullable = false)
+  private Barrio barrio;
 
-    @Column(name = "numero", nullable = false)
-    private Integer numero;
+  @Column(name = "numero", nullable = false)
+  private Integer numero;
 
-    @Column(name = "activo", nullable = false)
-    private boolean activo = true;
+  @Column(name = "activo", nullable = false)
+  private boolean activo = true;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private OffsetDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt;
+  @Column(name = "updated_at", nullable = false)
+  private OffsetDateTime updatedAt;
 
-    public Cuadricula() {
+  public Cuadricula() {}
+
+  @PrePersist
+  protected void alCrear() {
+    OffsetDateTime ahora = OffsetDateTime.now();
+
+    if (createdAt == null) {
+      createdAt = ahora;
     }
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
+    updatedAt = ahora;
+  }
 
-        if (createdAt == null) {
-            createdAt = ahora;
-        }
+  @PreUpdate
+  protected void alActualizar() {
+    updatedAt = OffsetDateTime.now();
+  }
 
-        updatedAt = ahora;
-    }
+  public Long getId() {
+    return id;
+  }
 
-    @PreUpdate
-    protected void alActualizar() {
-        updatedAt = OffsetDateTime.now();
-    }
+  public Barrio getBarrio() {
+    return barrio;
+  }
 
-    public Long getId() {
-        return id;
-    }
+  public void setBarrio(Barrio barrio) {
+    this.barrio = barrio;
+  }
 
-    public Barrio getBarrio() {
-        return barrio;
-    }
+  public Integer getNumero() {
+    return numero;
+  }
 
-    public void setBarrio(Barrio barrio) {
-        this.barrio = barrio;
-    }
+  public void setNumero(Integer numero) {
+    this.numero = numero;
+  }
 
-    public Integer getNumero() {
-        return numero;
-    }
+  public boolean isActivo() {
+    return activo;
+  }
 
-    public void setNumero(Integer numero) {
-        this.numero = numero;
-    }
+  public void setActivo(boolean activo) {
+    this.activo = activo;
+  }
 
-    public boolean isActivo() {
-        return activo;
-    }
+  public OffsetDateTime getCreatedAt() {
+    return createdAt;
+  }
 
-    public void setActivo(boolean activo) {
-        this.activo = activo;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
 }

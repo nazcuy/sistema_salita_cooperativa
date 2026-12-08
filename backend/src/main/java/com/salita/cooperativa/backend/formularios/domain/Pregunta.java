@@ -1,142 +1,140 @@
 package com.salita.cooperativa.backend.formularios.domain;
 
 import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "pregunta", schema = "app")
 public class Pregunta {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "formulario_version_id", nullable = false)
-    private FormularioVersion formularioVersion;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "formulario_version_id", nullable = false)
+  private FormularioVersion formularioVersion;
 
-    @Column(name = "codigo", nullable = false, length = 80)
-    private String codigo;
+  @Column(name = "codigo", nullable = false, length = 80)
+  private String codigo;
 
-    @Column(name = "enunciado", nullable = false, columnDefinition = "text")
-    private String enunciado;
+  @Column(name = "enunciado", nullable = false, columnDefinition = "text")
+  private String enunciado;
 
-    @Column(name = "texto_ayuda", columnDefinition = "text")
-    private String textoAyuda;
+  @Column(name = "texto_ayuda", columnDefinition = "text")
+  private String textoAyuda;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "tipo_respuesta", nullable = false, length = 30)
-    private TipoRespuesta tipoRespuesta;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "tipo_respuesta", nullable = false, length = 30)
+  private TipoRespuesta tipoRespuesta;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "alcance", nullable = false, length = 20)
-    private AlcancePregunta alcance;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "alcance", nullable = false, length = 20)
+  private AlcancePregunta alcance;
 
-    @Column(name = "orden", nullable = false)
-    private Integer orden;
+  @Column(name = "orden", nullable = false)
+  private Integer orden;
 
-    @Column(name = "es_obligatoria", nullable = false)
-    private boolean obligatoria = true;
+  @Column(name = "es_obligatoria", nullable = false)
+  private boolean obligatoria = true;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private OffsetDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt;
+  @Column(name = "updated_at", nullable = false)
+  private OffsetDateTime updatedAt;
 
-    public Pregunta() {
+  public Pregunta() {}
+
+  @PrePersist
+  protected void alCrear() {
+    OffsetDateTime ahora = OffsetDateTime.now();
+
+    if (createdAt == null) {
+      createdAt = ahora;
     }
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
+    updatedAt = ahora;
+  }
 
-        if (createdAt == null) {
-            createdAt = ahora;
-        }
+  @PreUpdate
+  protected void alActualizar() {
+    updatedAt = OffsetDateTime.now();
+  }
 
-        updatedAt = ahora;
-    }
+  public Long getId() {
+    return id;
+  }
 
-    @PreUpdate
-    protected void alActualizar() {
-        updatedAt = OffsetDateTime.now();
-    }
+  public FormularioVersion getFormularioVersion() {
+    return formularioVersion;
+  }
 
-    public Long getId() {
-        return id;
-    }
+  public void setFormularioVersion(FormularioVersion formularioVersion) {
+    this.formularioVersion = formularioVersion;
+  }
 
-    public FormularioVersion getFormularioVersion() {
-        return formularioVersion;
-    }
+  public String getCodigo() {
+    return codigo;
+  }
 
-    public void setFormularioVersion(FormularioVersion formularioVersion) {
-        this.formularioVersion = formularioVersion;
-    }
+  public void setCodigo(String codigo) {
+    this.codigo = codigo;
+  }
 
-    public String getCodigo() {
-        return codigo;
-    }
+  public String getEnunciado() {
+    return enunciado;
+  }
 
-    public void setCodigo(String codigo) {
-        this.codigo = codigo;
-    }
+  public void setEnunciado(String enunciado) {
+    this.enunciado = enunciado;
+  }
 
-    public String getEnunciado() {
-        return enunciado;
-    }
+  public String getTextoAyuda() {
+    return textoAyuda;
+  }
 
-    public void setEnunciado(String enunciado) {
-        this.enunciado = enunciado;
-    }
+  public void setTextoAyuda(String textoAyuda) {
+    this.textoAyuda = textoAyuda;
+  }
 
-    public String getTextoAyuda() {
-        return textoAyuda;
-    }
+  public TipoRespuesta getTipoRespuesta() {
+    return tipoRespuesta;
+  }
 
-    public void setTextoAyuda(String textoAyuda) {
-        this.textoAyuda = textoAyuda;
-    }
+  public void setTipoRespuesta(TipoRespuesta tipoRespuesta) {
+    this.tipoRespuesta = tipoRespuesta;
+  }
 
-    public TipoRespuesta getTipoRespuesta() {
-        return tipoRespuesta;
-    }
+  public AlcancePregunta getAlcance() {
+    return alcance;
+  }
 
-    public void setTipoRespuesta(TipoRespuesta tipoRespuesta) {
-        this.tipoRespuesta = tipoRespuesta;
-    }
+  public void setAlcance(AlcancePregunta alcance) {
+    this.alcance = alcance;
+  }
 
-    public AlcancePregunta getAlcance() {
-        return alcance;
-    }
+  public Integer getOrden() {
+    return orden;
+  }
 
-    public void setAlcance(AlcancePregunta alcance) {
-        this.alcance = alcance;
-    }
+  public void setOrden(Integer orden) {
+    this.orden = orden;
+  }
 
-    public Integer getOrden() {
-        return orden;
-    }
+  public boolean isObligatoria() {
+    return obligatoria;
+  }
 
-    public void setOrden(Integer orden) {
-        this.orden = orden;
-    }
+  public void setObligatoria(boolean obligatoria) {
+    this.obligatoria = obligatoria;
+  }
 
-    public boolean isObligatoria() {
-        return obligatoria;
-    }
+  public OffsetDateTime getCreatedAt() {
+    return createdAt;
+  }
 
-    public void setObligatoria(boolean obligatoria) {
-        this.obligatoria = obligatoria;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
 }

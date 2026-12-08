@@ -1,6 +1,7 @@
 package com.salita.cooperativa.backend.visitas.domain;
 
 import com.salita.cooperativa.backend.cuadrillas.domain.Cuadrilla;
+import com.salita.cooperativa.backend.jornadas.domain.Jornada;
 import com.salita.cooperativa.backend.seguridad.domain.Usuario;
 import com.salita.cooperativa.backend.territorio.casa.domain.Casa;
 import jakarta.persistence.*;
@@ -9,89 +10,169 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(name = "visita", schema = "app")
 public class Visita {
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "cuadrilla_id", nullable = false)
-    private Cuadrilla cuadrilla;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "cuadrilla_id", nullable = false)
+  private Cuadrilla cuadrilla;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "casa_id", nullable = false)
-    private Casa casa;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "casa_id", nullable = false)
+  private Casa casa;
 
-    @Column(name = "fecha_hora_inicio", nullable = false)
-    private OffsetDateTime fechaHoraInicio;
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "jornada_id")
+  private Jornada jornada;
 
-    @Column(name = "fecha_hora_fin")
-    private OffsetDateTime fechaHoraFin;
+  @Column(name = "fecha_hora_inicio", nullable = false)
+  private OffsetDateTime fechaHoraInicio;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "resultado", length = 30)
-    private ResultadoVisita resultado;
+  @Column(name = "fecha_hora_fin")
+  private OffsetDateTime fechaHoraFin;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "estado", nullable = false, length = 20)
-    private EstadoVisita estado = EstadoVisita.ABIERTA;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "resultado", length = 30)
+  private ResultadoVisita resultado;
 
-    @Column(name = "observaciones", columnDefinition = "text")
-    private String observaciones;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "estado", nullable = false, length = 20)
+  private EstadoVisita estado = EstadoVisita.ABIERTA;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "registrada_por_usuario_id", nullable = false)
-    private Usuario registradaPor;
+  @Column(name = "observaciones", columnDefinition = "text")
+  private String observaciones;
 
-    // La FK compuesta con cuadrilla_id se valida antes de persistir.
-    @Column(name = "responsable_operativo_integrante_cuadrilla_id")
-    private Long responsableOperativoIntegranteCuadrillaId;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "registrada_por_usuario_id", nullable = false)
+  private Usuario registradaPor;
 
-    @Column(name = "motivo_delegacion", columnDefinition = "text")
-    private String motivoDelegacion;
+  // La FK compuesta con cuadrilla_id se valida antes de persistir.
+  @Column(name = "responsable_operativo_integrante_cuadrilla_id")
+  private Long responsableOperativoIntegranteCuadrillaId;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+  @Column(name = "motivo_delegacion", columnDefinition = "text")
+  private String motivoDelegacion;
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private OffsetDateTime createdAt;
 
-    public Visita() {}
+  @Column(name = "updated_at", nullable = false)
+  private OffsetDateTime updatedAt;
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
-        if (fechaHoraInicio == null) fechaHoraInicio = ahora;
-        if (estado == null) estado = EstadoVisita.ABIERTA;
-        if (createdAt == null) createdAt = ahora;
-        updatedAt = ahora;
-    }
+  public Visita() {}
 
-    @PreUpdate
-    protected void alActualizar() {
-        updatedAt = OffsetDateTime.now();
-    }
+  @PrePersist
+  protected void alCrear() {
+    OffsetDateTime ahora = OffsetDateTime.now();
+    if (fechaHoraInicio == null) fechaHoraInicio = ahora;
+    if (estado == null) estado = EstadoVisita.ABIERTA;
+    if (createdAt == null) createdAt = ahora;
+    updatedAt = ahora;
+  }
 
-    public Long getId() { return id; }
-    public Cuadrilla getCuadrilla() { return cuadrilla; }
-    public void setCuadrilla(Cuadrilla cuadrilla) { this.cuadrilla = cuadrilla; }
-    public Casa getCasa() { return casa; }
-    public void setCasa(Casa casa) { this.casa = casa; }
-    public OffsetDateTime getFechaHoraInicio() { return fechaHoraInicio; }
-    public void setFechaHoraInicio(OffsetDateTime fechaHoraInicio) { this.fechaHoraInicio = fechaHoraInicio; }
-    public OffsetDateTime getFechaHoraFin() { return fechaHoraFin; }
-    public void setFechaHoraFin(OffsetDateTime fechaHoraFin) { this.fechaHoraFin = fechaHoraFin; }
-    public ResultadoVisita getResultado() { return resultado; }
-    public void setResultado(ResultadoVisita resultado) { this.resultado = resultado; }
-    public EstadoVisita getEstado() { return estado; }
-    public void setEstado(EstadoVisita estado) { this.estado = estado; }
-    public String getObservaciones() { return observaciones; }
-    public void setObservaciones(String observaciones) { this.observaciones = observaciones; }
-    public Usuario getRegistradaPor() { return registradaPor; }
-    public void setRegistradaPor(Usuario registradaPor) { this.registradaPor = registradaPor; }
-    public Long getResponsableOperativoIntegranteCuadrillaId() { return responsableOperativoIntegranteCuadrillaId; }
-    public void setResponsableOperativoIntegranteCuadrillaId(Long id) { this.responsableOperativoIntegranteCuadrillaId = id; }
-    public String getMotivoDelegacion() { return motivoDelegacion; }
-    public void setMotivoDelegacion(String motivoDelegacion) { this.motivoDelegacion = motivoDelegacion; }
-    public OffsetDateTime getCreatedAt() { return createdAt; }
-    public OffsetDateTime getUpdatedAt() { return updatedAt; }
+  @PreUpdate
+  protected void alActualizar() {
+    updatedAt = OffsetDateTime.now();
+  }
+
+  public Long getId() {
+    return id;
+  }
+
+  public Cuadrilla getCuadrilla() {
+    return cuadrilla;
+  }
+
+  public void setCuadrilla(Cuadrilla cuadrilla) {
+    this.cuadrilla = cuadrilla;
+  }
+
+  public Casa getCasa() {
+    return casa;
+  }
+
+  public void setCasa(Casa casa) {
+    this.casa = casa;
+  }
+
+  public Jornada getJornada() {
+    return jornada;
+  }
+
+  public void setJornada(Jornada jornada) {
+    this.jornada = jornada;
+  }
+
+  public OffsetDateTime getFechaHoraInicio() {
+    return fechaHoraInicio;
+  }
+
+  public void setFechaHoraInicio(OffsetDateTime fechaHoraInicio) {
+    this.fechaHoraInicio = fechaHoraInicio;
+  }
+
+  public OffsetDateTime getFechaHoraFin() {
+    return fechaHoraFin;
+  }
+
+  public void setFechaHoraFin(OffsetDateTime fechaHoraFin) {
+    this.fechaHoraFin = fechaHoraFin;
+  }
+
+  public ResultadoVisita getResultado() {
+    return resultado;
+  }
+
+  public void setResultado(ResultadoVisita resultado) {
+    this.resultado = resultado;
+  }
+
+  public EstadoVisita getEstado() {
+    return estado;
+  }
+
+  public void setEstado(EstadoVisita estado) {
+    this.estado = estado;
+  }
+
+  public String getObservaciones() {
+    return observaciones;
+  }
+
+  public void setObservaciones(String observaciones) {
+    this.observaciones = observaciones;
+  }
+
+  public Usuario getRegistradaPor() {
+    return registradaPor;
+  }
+
+  public void setRegistradaPor(Usuario registradaPor) {
+    this.registradaPor = registradaPor;
+  }
+
+  public Long getResponsableOperativoIntegranteCuadrillaId() {
+    return responsableOperativoIntegranteCuadrillaId;
+  }
+
+  public void setResponsableOperativoIntegranteCuadrillaId(Long id) {
+    this.responsableOperativoIntegranteCuadrillaId = id;
+  }
+
+  public String getMotivoDelegacion() {
+    return motivoDelegacion;
+  }
+
+  public void setMotivoDelegacion(String motivoDelegacion) {
+    this.motivoDelegacion = motivoDelegacion;
+  }
+
+  public OffsetDateTime getCreatedAt() {
+    return createdAt;
+  }
+
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
 }

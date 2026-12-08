@@ -2,102 +2,99 @@ package com.salita.cooperativa.backend.personas.integrantehogar.domain;
 
 import com.salita.cooperativa.backend.personas.persona.domain.Persona;
 import com.salita.cooperativa.backend.territorio.hogar.domain.Hogar;
-
 import jakarta.persistence.*;
-
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "integrante_hogar", schema = "app")
 public class IntegranteHogar {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "persona_id", nullable = false)
-    private Persona persona;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "persona_id", nullable = false)
+  private Persona persona;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "hogar_id", nullable = false)
-    private Hogar hogar;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "hogar_id", nullable = false)
+  private Hogar hogar;
 
-    @Column(name = "parentesco_o_vinculo", length = 100)
-    private String parentescoOVinculo;
+  @Column(name = "parentesco_o_vinculo", length = 100)
+  private String parentescoOVinculo;
 
-    @Column(name = "fecha_desde", nullable = false)
-    private LocalDate fechaDesde;
+  @Column(name = "fecha_desde", nullable = false)
+  private LocalDate fechaDesde;
 
-    @Column(name = "fecha_hasta")
-    private LocalDate fechaHasta;
+  @Column(name = "fecha_hasta")
+  private LocalDate fechaHasta;
 
-    @Column(name = "registrado_por_usuario_id")
-    private Long registradoPorUsuarioId;
+  @Column(name = "registrado_por_usuario_id")
+  private Long registradoPorUsuarioId;
 
-    public IntegranteHogar() {
+  public IntegranteHogar() {}
+
+  @PrePersist
+  protected void alCrear() {
+    if (fechaDesde == null) {
+      fechaDesde = LocalDate.now();
     }
+  }
 
-    @PrePersist
-    protected void alCrear() {
-        if (fechaDesde == null) {
-            fechaDesde = LocalDate.now();
-        }
-    }
+  public Long getId() {
+    return id;
+  }
 
-    public Long getId() {
-        return id;
-    }
+  public Persona getPersona() {
+    return persona;
+  }
 
-    public Persona getPersona() {
-        return persona;
-    }
+  public void setPersona(Persona persona) {
+    this.persona = persona;
+  }
 
-    public void setPersona(Persona persona) {
-        this.persona = persona;
-    }
+  public Hogar getHogar() {
+    return hogar;
+  }
 
-    public Hogar getHogar() {
-        return hogar;
-    }
+  public void setHogar(Hogar hogar) {
+    this.hogar = hogar;
+  }
 
-    public void setHogar(Hogar hogar) {
-        this.hogar = hogar;
-    }
+  public String getParentescoOVinculo() {
+    return parentescoOVinculo;
+  }
 
-    public String getParentescoOVinculo() {
-        return parentescoOVinculo;
-    }
+  public void setParentescoOVinculo(String parentescoOVinculo) {
+    this.parentescoOVinculo = parentescoOVinculo;
+  }
 
-    public void setParentescoOVinculo(String parentescoOVinculo) {
-        this.parentescoOVinculo = parentescoOVinculo;
-    }
+  public LocalDate getFechaDesde() {
+    return fechaDesde;
+  }
 
-    public LocalDate getFechaDesde() {
-        return fechaDesde;
-    }
+  public void setFechaDesde(LocalDate fechaDesde) {
+    this.fechaDesde = fechaDesde;
+  }
 
-    public void setFechaDesde(LocalDate fechaDesde) {
-        this.fechaDesde = fechaDesde;
-    }
+  public LocalDate getFechaHasta() {
+    return fechaHasta;
+  }
 
-    public LocalDate getFechaHasta() {
-        return fechaHasta;
-    }
+  public void setFechaHasta(LocalDate fechaHasta) {
+    this.fechaHasta = fechaHasta;
+  }
 
-    public void setFechaHasta(LocalDate fechaHasta) {
-        this.fechaHasta = fechaHasta;
-    }
+  public Long getRegistradoPorUsuarioId() {
+    return registradoPorUsuarioId;
+  }
 
-    public Long getRegistradoPorUsuarioId() {
-        return registradoPorUsuarioId;
-    }
+  public void setRegistradoPorUsuarioId(Long registradoPorUsuarioId) {
+    this.registradoPorUsuarioId = registradoPorUsuarioId;
+  }
 
-    public void setRegistradoPorUsuarioId(Long registradoPorUsuarioId) {
-        this.registradoPorUsuarioId = registradoPorUsuarioId;
-    }
-
-    public boolean isVigente() {
-        return fechaHasta == null;
-    }
+  public boolean isVigente() {
+    return fechaHasta == null;
+  }
 }

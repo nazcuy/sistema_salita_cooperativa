@@ -1,184 +1,160 @@
 package com.salita.cooperativa.backend.territorio.manzana.application;
 
 import com.salita.cooperativa.backend.territorio.barrio.infrastructure.persistence.BarrioRepository;
+import com.salita.cooperativa.backend.territorio.cuadra.infrastructure.persistence.CuadraRepository;
 import com.salita.cooperativa.backend.territorio.cuadricula.domain.Cuadricula;
 import com.salita.cooperativa.backend.territorio.cuadricula.infrastructure.persistence.CuadriculaRepository;
 import com.salita.cooperativa.backend.territorio.manzana.application.dto.ManzanaRequest;
 import com.salita.cooperativa.backend.territorio.manzana.application.dto.ManzanaResponse;
 import com.salita.cooperativa.backend.territorio.manzana.domain.Manzana;
 import com.salita.cooperativa.backend.territorio.manzana.infrastructure.persistence.ManzanaRepository;
-import com.salita.cooperativa.backend.territorio.cuadra.infrastructure.persistence.CuadraRepository;
-
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-
 @Service
 @Transactional
 public class ManzanaService {
 
-    private final ManzanaRepository manzanaRepository;
-    private final BarrioRepository barrioRepository;
-    private final CuadriculaRepository cuadriculaRepository;
-    private final CuadraRepository cuadraRepository;
+  private final ManzanaRepository manzanaRepository;
+  private final BarrioRepository barrioRepository;
+  private final CuadriculaRepository cuadriculaRepository;
+  private final CuadraRepository cuadraRepository;
 
-    public ManzanaService(
-            ManzanaRepository manzanaRepository,
-            BarrioRepository barrioRepository,
-            CuadriculaRepository cuadriculaRepository,
-            CuadraRepository cuadraRepository
-    ) {
-        this.manzanaRepository = manzanaRepository;
-        this.barrioRepository = barrioRepository;
-        this.cuadriculaRepository = cuadriculaRepository;
-        this.cuadraRepository = cuadraRepository;
+  public ManzanaService(
+      ManzanaRepository manzanaRepository,
+      BarrioRepository barrioRepository,
+      CuadriculaRepository cuadriculaRepository,
+      CuadraRepository cuadraRepository) {
+    this.manzanaRepository = manzanaRepository;
+    this.barrioRepository = barrioRepository;
+    this.cuadriculaRepository = cuadriculaRepository;
+    this.cuadraRepository = cuadraRepository;
+  }
+
+  @Transactional(readOnly = true)
+  public List<ManzanaResponse> listarActivas(Long barrioId, Long cuadriculaId) {
+
+    List<Manzana> manzanas;
+
+    if (barrioId != null) {
+      barrioRepository
+          .findByIdAndActivoTrue(barrioId)
+          .orElseThrow(
+              () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro un barrio activo con ese ID"));
     }
 
-    @Transactional(readOnly = true)
-    public List<ManzanaResponse> listarActivas(Long barrioId, Long cuadriculaId) {
+    if (cuadriculaId != null) {
+      Cuadricula cuadricula = buscarCuadriculaActiva(cuadriculaId);
 
-        List<Manzana> manzanas;
-
-        if (barrioId != null) {
-            barrioRepository.findByIdAndActivoTrue(barrioId)
-                    .orElseThrow(() -> new ResponseStatusException(
-                            HttpStatus.NOT_FOUND,
-                            "No se encontro un barrio activo con ese ID"
-                    ));
-        }
-
-        if (cuadriculaId != null) {
-            Cuadricula cuadricula = buscarCuadriculaActiva(cuadriculaId);
-
-            if (barrioId != null
-                    && !cuadricula.getBarrio().getId().equals(barrioId)) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "La cuadrícula no pertenece al barrio indicado"
-                );
-            }
-        }
-
-        if (barrioId != null && cuadriculaId != null) {
-            manzanas = manzanaRepository
-                    .findAllByBarrio_IdAndCuadricula_IdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByNumeroAsc(
-                            barrioId,
-                            cuadriculaId
-                    );
-
-        } else if (barrioId != null) {
-            manzanas = manzanaRepository
-                    .findAllByBarrio_IdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByNumeroAsc(
-                            barrioId
-                    );
-
-        } else if (cuadriculaId != null) {
-            manzanas = manzanaRepository
-                    .findAllByCuadricula_IdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByNumeroAsc(
-                            cuadriculaId
-                    );
-
-        } else {
-            manzanas = manzanaRepository
-                    .findAllByActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByBarrio_NombreAscNumeroAsc();
-        }
-
-        return manzanas.stream()
-                .map(this::convertirAResponse)
-                .toList();
+      if (barrioId != null && !cuadricula.getBarrio().getId().equals(barrioId)) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La cuadrícula no pertenece al barrio indicado");
+      }
     }
 
-    @Transactional(readOnly = true)
-    public ManzanaResponse obtenerPorId(Long id) {
+    if (barrioId != null && cuadriculaId != null) {
+      manzanas =
+          manzanaRepository
+              .findAllByBarrio_IdAndCuadricula_IdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByNumeroAsc(
+                  barrioId, cuadriculaId);
 
-        Manzana manzana = buscarActiva(id);
+    } else if (barrioId != null) {
+      manzanas =
+          manzanaRepository.findAllByBarrio_IdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByNumeroAsc(
+              barrioId);
 
-        return convertirAResponse(manzana);
+    } else if (cuadriculaId != null) {
+      manzanas =
+          manzanaRepository
+              .findAllByCuadricula_IdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByNumeroAsc(
+                  cuadriculaId);
+
+    } else {
+      manzanas =
+          manzanaRepository
+              .findAllByActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrueOrderByBarrio_NombreAscNumeroAsc();
     }
 
-    public ManzanaResponse crear(ManzanaRequest request) {
+    return manzanas.stream().map(this::convertirAResponse).toList();
+  }
 
-        Cuadricula cuadricula = buscarCuadriculaActiva(request.cuadriculaId());
+  @Transactional(readOnly = true)
+  public ManzanaResponse obtenerPorId(Long id) {
 
-        Long barrioId = cuadricula.getBarrio().getId();
+    Manzana manzana = buscarActiva(id);
 
-        if (manzanaRepository.existsByBarrio_IdAndNumero(
-                barrioId,
-                request.numero()
-        )) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Ya existe una manzana con ese número en el barrio"
-            );
-        }
+    return convertirAResponse(manzana);
+  }
 
-        Manzana manzana = new Manzana();
-        manzana.setBarrio(cuadricula.getBarrio());
-        manzana.setCuadricula(cuadricula);
-        manzana.setNumero(request.numero());
-        manzana.setActivo(true);
+  public ManzanaResponse crear(ManzanaRequest request) {
 
-        Manzana guardada = manzanaRepository.saveAndFlush(manzana);
+    Cuadricula cuadricula = buscarCuadriculaActiva(request.cuadriculaId());
 
-        return convertirAResponse(guardada);
+    Long barrioId = cuadricula.getBarrio().getId();
+
+    if (manzanaRepository.existsByBarrio_IdAndNumero(barrioId, request.numero())) {
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una manzana con ese número en el barrio");
     }
 
-    public ManzanaResponse desactivar(Long id) {
+    Manzana manzana = new Manzana();
+    manzana.setBarrio(cuadricula.getBarrio());
+    manzana.setCuadricula(cuadricula);
+    manzana.setNumero(request.numero());
+    manzana.setActivo(true);
 
-        Manzana manzana = buscarActiva(id);
+    Manzana guardada = manzanaRepository.saveAndFlush(manzana);
 
-        if (cuadraRepository.existsByManzana_IdAndActivoTrue(id)) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "No se puede desactivar la manzana porque tiene cuadras activas"
-            );
-        }
+    return convertirAResponse(guardada);
+  }
 
-        manzana.setActivo(false);
+  public ManzanaResponse desactivar(Long id) {
 
-        Manzana actualizada = manzanaRepository.saveAndFlush(manzana);
+    Manzana manzana = buscarActiva(id);
 
-        return convertirAResponse(actualizada);
+    if (cuadraRepository.existsByManzana_IdAndActivoTrue(id)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "No se puede desactivar la manzana porque tiene cuadras activas");
     }
 
-    private Manzana buscarActiva(Long id) {
+    manzana.setActivo(false);
 
-        return manzanaRepository
-                .findByIdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrue(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No se encontro una manzana activa con ese ID"
-                ));
-    }
+    Manzana actualizada = manzanaRepository.saveAndFlush(manzana);
 
-    private Cuadricula buscarCuadriculaActiva(Long id) {
+    return convertirAResponse(actualizada);
+  }
 
-        return cuadriculaRepository
-                .findByIdAndActivoTrueAndBarrio_ActivoTrue(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No se encontro una cuadrícula activa con ese ID"
-                ));
-    }
+  private Manzana buscarActiva(Long id) {
 
-    private ManzanaResponse convertirAResponse(Manzana manzana) {
+    return manzanaRepository
+        .findByIdAndActivoTrueAndBarrio_ActivoTrueAndCuadricula_ActivoTrue(id)
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro una manzana activa con ese ID"));
+  }
 
-        Cuadricula cuadricula = manzana.getCuadricula();
+  private Cuadricula buscarCuadriculaActiva(Long id) {
 
-        return new ManzanaResponse(
-                manzana.getId(),
-                manzana.getBarrio().getId(),
-                manzana.getBarrio().getCodigo(),
-                manzana.getBarrio().getNombre(),
-                cuadricula.getId(),
-                cuadricula.getNumero(),
-                manzana.getNumero(),
-                manzana.isActivo(),
-                manzana.getCreatedAt(),
-                manzana.getUpdatedAt()
-        );
-    }
+    return cuadriculaRepository
+        .findByIdAndActivoTrueAndBarrio_ActivoTrue(id)
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro una cuadrícula activa con ese ID"));
+  }
+
+  private ManzanaResponse convertirAResponse(Manzana manzana) {
+
+    Cuadricula cuadricula = manzana.getCuadricula();
+
+    return new ManzanaResponse(
+        manzana.getId(),
+        manzana.getBarrio().getId(),
+        manzana.getBarrio().getCodigo(),
+        manzana.getBarrio().getNombre(),
+        cuadricula.getId(),
+        cuadricula.getNumero(),
+        manzana.getNumero(),
+        manzana.isActivo(),
+        manzana.getCreatedAt(),
+        manzana.getUpdatedAt());
+  }
 }

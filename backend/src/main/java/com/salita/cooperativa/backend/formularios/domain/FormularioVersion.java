@@ -1,122 +1,119 @@
 package com.salita.cooperativa.backend.formularios.domain;
 
 import com.salita.cooperativa.backend.seguridad.domain.Usuario;
-
 import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "formulario_version", schema = "app")
 public class FormularioVersion {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "formulario_id", nullable = false)
-    private Formulario formulario;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "formulario_id", nullable = false)
+  private Formulario formulario;
 
-    @Column(name = "numero_version", nullable = false)
-    private Integer numeroVersion;
+  @Column(name = "numero_version", nullable = false)
+  private Integer numeroVersion;
 
-    @Column(name = "instrucciones", columnDefinition = "text")
-    private String instrucciones;
+  @Column(name = "instrucciones", columnDefinition = "text")
+  private String instrucciones;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "estado", nullable = false, length = 20)
-    private EstadoVersionFormulario estado = EstadoVersionFormulario.BORRADOR;
+  @Enumerated(EnumType.STRING)
+  @Column(name = "estado", nullable = false, length = 20)
+  private EstadoVersionFormulario estado = EstadoVersionFormulario.BORRADOR;
 
-    @Column(name = "fecha_publicacion")
-    private OffsetDateTime fechaPublicacion;
+  @Column(name = "fecha_publicacion")
+  private OffsetDateTime fechaPublicacion;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "creada_por_usuario_id", nullable = false)
-    private Usuario creadaPor;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "creada_por_usuario_id", nullable = false)
+  private Usuario creadaPor;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private OffsetDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt;
+  @Column(name = "updated_at", nullable = false)
+  private OffsetDateTime updatedAt;
 
-    public FormularioVersion() {
+  public FormularioVersion() {}
+
+  @PrePersist
+  protected void alCrear() {
+    OffsetDateTime ahora = OffsetDateTime.now();
+
+    if (createdAt == null) {
+      createdAt = ahora;
     }
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
+    updatedAt = ahora;
+  }
 
-        if (createdAt == null) {
-            createdAt = ahora;
-        }
+  @PreUpdate
+  protected void alActualizar() {
+    updatedAt = OffsetDateTime.now();
+  }
 
-        updatedAt = ahora;
-    }
+  public Long getId() {
+    return id;
+  }
 
-    @PreUpdate
-    protected void alActualizar() {
-        updatedAt = OffsetDateTime.now();
-    }
+  public Formulario getFormulario() {
+    return formulario;
+  }
 
-    public Long getId() {
-        return id;
-    }
+  public void setFormulario(Formulario formulario) {
+    this.formulario = formulario;
+  }
 
-    public Formulario getFormulario() {
-        return formulario;
-    }
+  public Integer getNumeroVersion() {
+    return numeroVersion;
+  }
 
-    public void setFormulario(Formulario formulario) {
-        this.formulario = formulario;
-    }
+  public void setNumeroVersion(Integer numeroVersion) {
+    this.numeroVersion = numeroVersion;
+  }
 
-    public Integer getNumeroVersion() {
-        return numeroVersion;
-    }
+  public String getInstrucciones() {
+    return instrucciones;
+  }
 
-    public void setNumeroVersion(Integer numeroVersion) {
-        this.numeroVersion = numeroVersion;
-    }
+  public void setInstrucciones(String instrucciones) {
+    this.instrucciones = instrucciones;
+  }
 
-    public String getInstrucciones() {
-        return instrucciones;
-    }
+  public EstadoVersionFormulario getEstado() {
+    return estado;
+  }
 
-    public void setInstrucciones(String instrucciones) {
-        this.instrucciones = instrucciones;
-    }
+  public void setEstado(EstadoVersionFormulario estado) {
+    this.estado = estado;
+  }
 
-    public EstadoVersionFormulario getEstado() {
-        return estado;
-    }
+  public OffsetDateTime getFechaPublicacion() {
+    return fechaPublicacion;
+  }
 
-    public void setEstado(EstadoVersionFormulario estado) {
-        this.estado = estado;
-    }
+  public void setFechaPublicacion(OffsetDateTime fechaPublicacion) {
+    this.fechaPublicacion = fechaPublicacion;
+  }
 
-    public OffsetDateTime getFechaPublicacion() {
-        return fechaPublicacion;
-    }
+  public Usuario getCreadaPor() {
+    return creadaPor;
+  }
 
-    public void setFechaPublicacion(OffsetDateTime fechaPublicacion) {
-        this.fechaPublicacion = fechaPublicacion;
-    }
+  public void setCreadaPor(Usuario creadaPor) {
+    this.creadaPor = creadaPor;
+  }
 
-    public Usuario getCreadaPor() {
-        return creadaPor;
-    }
+  public OffsetDateTime getCreatedAt() {
+    return createdAt;
+  }
 
-    public void setCreadaPor(Usuario creadaPor) {
-        this.creadaPor = creadaPor;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
 }

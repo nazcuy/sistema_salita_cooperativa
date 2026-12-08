@@ -1,95 +1,93 @@
 package com.salita.cooperativa.backend.formularios.domain;
 
 import jakarta.persistence.*;
-
 import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "formulario", schema = "app")
 public class Formulario {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @Column(name = "codigo", nullable = false, length = 80)
-    private String codigo;
+  @Column(name = "codigo", nullable = false, length = 80)
+  private String codigo;
 
-    @Column(name = "nombre", nullable = false, length = 150)
-    private String nombre;
+  @Column(name = "nombre", nullable = false, length = 150)
+  private String nombre;
 
-    @Column(name = "descripcion", columnDefinition = "text")
-    private String descripcion;
+  @Column(name = "descripcion", columnDefinition = "text")
+  private String descripcion;
 
-    @Column(name = "activo", nullable = false)
-    private boolean activo = true;
+  @Column(name = "activo", nullable = false)
+  private boolean activo = true;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private OffsetDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt;
+  @Column(name = "updated_at", nullable = false)
+  private OffsetDateTime updatedAt;
 
-    public Formulario() {
+  public Formulario() {}
+
+  @PrePersist
+  protected void alCrear() {
+    OffsetDateTime ahora = OffsetDateTime.now();
+
+    if (createdAt == null) {
+      createdAt = ahora;
     }
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
+    updatedAt = ahora;
+  }
 
-        if (createdAt == null) {
-            createdAt = ahora;
-        }
+  @PreUpdate
+  protected void alActualizar() {
+    updatedAt = OffsetDateTime.now();
+  }
 
-        updatedAt = ahora;
-    }
+  public Long getId() {
+    return id;
+  }
 
-    @PreUpdate
-    protected void alActualizar() {
-        updatedAt = OffsetDateTime.now();
-    }
+  public String getCodigo() {
+    return codigo;
+  }
 
-    public Long getId() {
-        return id;
-    }
+  public void setCodigo(String codigo) {
+    this.codigo = codigo;
+  }
 
-    public String getCodigo() {
-        return codigo;
-    }
+  public String getNombre() {
+    return nombre;
+  }
 
-    public void setCodigo(String codigo) {
-        this.codigo = codigo;
-    }
+  public void setNombre(String nombre) {
+    this.nombre = nombre;
+  }
 
-    public String getNombre() {
-        return nombre;
-    }
+  public String getDescripcion() {
+    return descripcion;
+  }
 
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
-    }
+  public void setDescripcion(String descripcion) {
+    this.descripcion = descripcion;
+  }
 
-    public String getDescripcion() {
-        return descripcion;
-    }
+  public boolean isActivo() {
+    return activo;
+  }
 
-    public void setDescripcion(String descripcion) {
-        this.descripcion = descripcion;
-    }
+  public void setActivo(boolean activo) {
+    this.activo = activo;
+  }
 
-    public boolean isActivo() {
-        return activo;
-    }
+  public OffsetDateTime getCreatedAt() {
+    return createdAt;
+  }
 
-    public void setActivo(boolean activo) {
-        this.activo = activo;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
 }

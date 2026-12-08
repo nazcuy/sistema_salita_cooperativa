@@ -20,5 +20,4 @@ public record RespuestaResponse(
     LocalDate valorFecha,
     Boolean valorBooleano,
     Long opcionUnicaId,
-    List<Long> opcionesIds
-) {}
+    List<Long> opcionesIds) {}

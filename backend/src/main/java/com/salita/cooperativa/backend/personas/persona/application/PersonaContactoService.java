@@ -6,199 +6,158 @@ import com.salita.cooperativa.backend.personas.persona.domain.Persona;
 import com.salita.cooperativa.backend.personas.persona.domain.PersonaContacto;
 import com.salita.cooperativa.backend.personas.persona.infrastructure.persistence.PersonaContactoRepository;
 import com.salita.cooperativa.backend.personas.persona.infrastructure.persistence.PersonaRepository;
-
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.LocalDate;
-import java.util.List;
-import java.util.Locale;
-
 @Service
 @Transactional
 public class PersonaContactoService {
 
-    private final PersonaContactoRepository contactoRepository;
-    private final PersonaRepository personaRepository;
+  private final PersonaContactoRepository contactoRepository;
+  private final PersonaRepository personaRepository;
 
-    public PersonaContactoService(
-            PersonaContactoRepository contactoRepository,
-            PersonaRepository personaRepository
-    ) {
-        this.contactoRepository = contactoRepository;
-        this.personaRepository = personaRepository;
+  public PersonaContactoService(PersonaContactoRepository contactoRepository, PersonaRepository personaRepository) {
+    this.contactoRepository = contactoRepository;
+    this.personaRepository = personaRepository;
+  }
+
+  @Transactional(readOnly = true)
+  public List<PersonaContactoResponse> listar(Long personaId, boolean soloVigentes) {
+
+    buscarPersonaActiva(personaId);
+
+    List<PersonaContacto> contactos;
+
+    if (soloVigentes) {
+      contactos = contactoRepository.listarVigentesPorPersona(personaId);
+    } else {
+      contactos = contactoRepository.listarPorPersona(personaId);
     }
 
-    @Transactional(readOnly = true)
-    public List<PersonaContactoResponse> listar(
-            Long personaId,
-            boolean soloVigentes
-    ) {
+    return contactos.stream().map(this::convertirAResponse).toList();
+  }
 
-        buscarPersonaActiva(personaId);
+  public PersonaContactoResponse crear(Long personaId, PersonaContactoRequest request) {
 
-        List<PersonaContacto> contactos;
+    Persona persona = buscarPersonaActiva(personaId);
 
-        if (soloVigentes) {
-            contactos = contactoRepository.listarVigentesPorPersona(personaId);
-        } else {
-            contactos = contactoRepository.listarPorPersona(personaId);
-        }
+    String tipo = normalizarTipo(request.tipo());
+    String valor = request.valor().trim();
 
-        return contactos.stream()
-                .map(this::convertirAResponse)
-                .toList();
+    if (request.principal()) {
+      quitarPrincipalDeContactosVigentes(personaId);
     }
 
-    public PersonaContactoResponse crear(
-            Long personaId,
-            PersonaContactoRequest request
-    ) {
+    PersonaContacto contacto = new PersonaContacto();
 
-        Persona persona = buscarPersonaActiva(personaId);
+    contacto.setPersona(persona);
+    contacto.setTipo(tipo);
+    contacto.setValor(valor);
+    contacto.setPrincipal(request.principal());
+    contacto.setFechaDesde(LocalDate.now());
 
-        String tipo = normalizarTipo(request.tipo());
-        String valor = request.valor().trim();
+    PersonaContacto guardado = contactoRepository.saveAndFlush(contacto);
 
-        if (request.principal()) {
-            quitarPrincipalDeContactosVigentes(personaId);
-        }
+    return convertirAResponse(guardado);
+  }
 
-        PersonaContacto contacto = new PersonaContacto();
+  public PersonaContactoResponse reemplazar(Long personaId, Long contactoId, PersonaContactoRequest request) {
 
-        contacto.setPersona(persona);
-        contacto.setTipo(tipo);
-        contacto.setValor(valor);
-        contacto.setPrincipal(request.principal());
-        contacto.setFechaDesde(LocalDate.now());
+    buscarPersonaActiva(personaId);
 
-        PersonaContacto guardado = contactoRepository.saveAndFlush(contacto);
+    PersonaContacto anterior = buscarContactoVigente(personaId, contactoId);
 
-        return convertirAResponse(guardado);
+    // El contacto anterior queda cerrado, pero no se elimina.
+    anterior.setFechaHasta(LocalDate.now());
+
+    contactoRepository.saveAndFlush(anterior);
+
+    String tipo = normalizarTipo(request.tipo());
+    String valor = request.valor().trim();
+
+    if (request.principal()) {
+      quitarPrincipalDeContactosVigentes(personaId);
     }
 
-    public PersonaContactoResponse reemplazar(
-            Long personaId,
-            Long contactoId,
-            PersonaContactoRequest request
-    ) {
+    PersonaContacto nuevo = new PersonaContacto();
 
-        buscarPersonaActiva(personaId);
+    nuevo.setPersona(anterior.getPersona());
+    nuevo.setTipo(tipo);
+    nuevo.setValor(valor);
+    nuevo.setPrincipal(request.principal());
+    nuevo.setFechaDesde(LocalDate.now());
 
-        PersonaContacto anterior = buscarContactoVigente(
-                personaId,
-                contactoId
-        );
+    PersonaContacto guardado = contactoRepository.saveAndFlush(nuevo);
 
-        // El contacto anterior queda cerrado, pero no se elimina.
-        anterior.setFechaHasta(LocalDate.now());
+    return convertirAResponse(guardado);
+  }
 
-        contactoRepository.saveAndFlush(anterior);
+  public PersonaContactoResponse finalizar(Long personaId, Long contactoId) {
 
-        String tipo = normalizarTipo(request.tipo());
-        String valor = request.valor().trim();
+    buscarPersonaActiva(personaId);
 
-        if (request.principal()) {
-            quitarPrincipalDeContactosVigentes(personaId);
-        }
+    PersonaContacto contacto = buscarContactoVigente(personaId, contactoId);
 
-        PersonaContacto nuevo = new PersonaContacto();
+    contacto.setFechaHasta(LocalDate.now());
 
-        nuevo.setPersona(anterior.getPersona());
-        nuevo.setTipo(tipo);
-        nuevo.setValor(valor);
-        nuevo.setPrincipal(request.principal());
-        nuevo.setFechaDesde(LocalDate.now());
+    PersonaContacto actualizado = contactoRepository.saveAndFlush(contacto);
 
-        PersonaContacto guardado = contactoRepository.saveAndFlush(nuevo);
+    return convertirAResponse(actualizado);
+  }
 
-        return convertirAResponse(guardado);
+  private Persona buscarPersonaActiva(Long id) {
+
+    return personaRepository
+        .buscarActivaPorId(id)
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro una persona activa con ese ID"));
+  }
+
+  private PersonaContacto buscarContactoVigente(Long personaId, Long contactoId) {
+
+    return contactoRepository
+        .buscarVigentePorIdYPersona(contactoId, personaId)
+        .orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.NOT_FOUND, "No se encontro un contacto vigente para esa persona"));
+  }
+
+  private void quitarPrincipalDeContactosVigentes(Long personaId) {
+
+    List<PersonaContacto> contactos = contactoRepository.listarVigentesPorPersona(personaId);
+
+    for (PersonaContacto contacto : contactos) {
+      if (contacto.isPrincipal()) {
+        contacto.setPrincipal(false);
+      }
+    }
+  }
+
+  private String normalizarTipo(String tipo) {
+
+    String normalizado = tipo.trim().toUpperCase(Locale.ROOT);
+
+    if (!List.of("TELEFONO", "EMAIL", "OTRO").contains(normalizado)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El tipo de contacto debe ser TELEFONO, EMAIL u OTRO");
     }
 
-    public PersonaContactoResponse finalizar(
-            Long personaId,
-            Long contactoId
-    ) {
+    return normalizado;
+  }
 
-        buscarPersonaActiva(personaId);
+  private PersonaContactoResponse convertirAResponse(PersonaContacto contacto) {
 
-        PersonaContacto contacto = buscarContactoVigente(
-                personaId,
-                contactoId
-        );
-
-        contacto.setFechaHasta(LocalDate.now());
-
-        PersonaContacto actualizado =
-                contactoRepository.saveAndFlush(contacto);
-
-        return convertirAResponse(actualizado);
-    }
-
-    private Persona buscarPersonaActiva(Long id) {
-
-        return personaRepository.buscarActivaPorId(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "No se encontro una persona activa con ese ID"
-                ));
-    }
-
-    private PersonaContacto buscarContactoVigente(
-            Long personaId,
-            Long contactoId
-    ) {
-
-        return contactoRepository.buscarVigentePorIdYPersona(
-                contactoId,
-                personaId
-        ).orElseThrow(() -> new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "No se encontro un contacto vigente para esa persona"
-        ));
-    }
-
-    private void quitarPrincipalDeContactosVigentes(Long personaId) {
-
-        List<PersonaContacto> contactos =
-                contactoRepository.listarVigentesPorPersona(personaId);
-
-        for (PersonaContacto contacto : contactos) {
-            if (contacto.isPrincipal()) {
-                contacto.setPrincipal(false);
-            }
-        }
-    }
-
-    private String normalizarTipo(String tipo) {
-
-        String normalizado = tipo.trim().toUpperCase(Locale.ROOT);
-
-        if (!List.of("TELEFONO", "EMAIL", "OTRO").contains(normalizado)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "El tipo de contacto debe ser TELEFONO, EMAIL u OTRO"
-            );
-        }
-
-        return normalizado;
-    }
-
-    private PersonaContactoResponse convertirAResponse(
-            PersonaContacto contacto
-    ) {
-
-        return new PersonaContactoResponse(
-                contacto.getId(),
-                contacto.getPersona().getId(),
-                contacto.getTipo(),
-                contacto.getValor(),
-                contacto.isPrincipal(),
-                contacto.getFechaDesde(),
-                contacto.getFechaHasta(),
-                contacto.getFechaHasta() == null
-        );
-    }
+    return new PersonaContactoResponse(
+        contacto.getId(),
+        contacto.getPersona().getId(),
+        contacto.getTipo(),
+        contacto.getValor(),
+        contacto.isPrincipal(),
+        contacto.getFechaDesde(),
+        contacto.getFechaHasta(),
+        contacto.getFechaHasta() == null);
+  }
 }

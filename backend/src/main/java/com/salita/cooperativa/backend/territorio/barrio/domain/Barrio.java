@@ -7,88 +7,87 @@ import java.time.OffsetDateTime;
 @Table(name = "barrio", schema = "app")
 public class Barrio {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+  @Id
+  @GeneratedValue(strategy = GenerationType.IDENTITY)
+  private Long id;
 
-    @Column(name = "codigo", nullable = false, unique = true)
-    private String codigo;
+  @Column(name = "codigo", nullable = false, unique = true)
+  private String codigo;
 
-    @Column(name = "nombre", nullable = false)
-    private String nombre;
+  @Column(name = "nombre", nullable = false)
+  private String nombre;
 
-    @Column(name = "descripcion")
-    private String descripcion;
+  @Column(name = "descripcion")
+  private String descripcion;
 
-    @Column(name = "activo", nullable = false)
-    private boolean activo = true;
+  @Column(name = "activo", nullable = false)
+  private boolean activo = true;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private OffsetDateTime createdAt;
+  @Column(name = "created_at", nullable = false, updatable = false)
+  private OffsetDateTime createdAt;
 
-    @Column(name = "updated_at", nullable = false)
-    private OffsetDateTime updatedAt;
+  @Column(name = "updated_at", nullable = false)
+  private OffsetDateTime updatedAt;
 
-    public Barrio() {
+  public Barrio() {}
+
+  @PrePersist
+  protected void alCrear() {
+    OffsetDateTime ahora = OffsetDateTime.now();
+
+    if (createdAt == null) {
+      createdAt = ahora;
     }
 
-    @PrePersist
-    protected void alCrear() {
-        OffsetDateTime ahora = OffsetDateTime.now();
+    updatedAt = ahora;
+  }
 
-        if (createdAt == null) {
-            createdAt = ahora;
-        }
+  @PreUpdate
+  protected void alActualizar() {
+    updatedAt = OffsetDateTime.now();
+  }
 
-        updatedAt = ahora;
-    }
+  public Long getId() {
+    return id;
+  }
 
-    @PreUpdate
-    protected void alActualizar() {
-        updatedAt = OffsetDateTime.now();
-    }
+  public String getCodigo() {
+    return codigo;
+  }
 
-    public Long getId() {
-        return id;
-    }
+  public void setCodigo(String codigo) {
+    this.codigo = codigo;
+  }
 
-    public String getCodigo() {
-        return codigo;
-    }
+  public String getNombre() {
+    return nombre;
+  }
 
-    public void setCodigo(String codigo) {
-        this.codigo = codigo;
-    }
+  public void setNombre(String nombre) {
+    this.nombre = nombre;
+  }
 
-    public String getNombre() {
-        return nombre;
-    }
+  public String getDescripcion() {
+    return descripcion;
+  }
 
-    public void setNombre(String nombre) {
-        this.nombre = nombre;
-    }
+  public void setDescripcion(String descripcion) {
+    this.descripcion = descripcion;
+  }
 
-    public String getDescripcion() {
-        return descripcion;
-    }
+  public boolean isActivo() {
+    return activo;
+  }
 
-    public void setDescripcion(String descripcion) {
-        this.descripcion = descripcion;
-    }
+  public void setActivo(boolean activo) {
+    this.activo = activo;
+  }
 
-    public boolean isActivo() {
-        return activo;
-    }
+  public OffsetDateTime getCreatedAt() {
+    return createdAt;
+  }
 
-    public void setActivo(boolean activo) {
-        this.activo = activo;
-    }
-
-    public OffsetDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public OffsetDateTime getUpdatedAt() {
-        return updatedAt;
-    }
+  public OffsetDateTime getUpdatedAt() {
+    return updatedAt;
+  }
 }
