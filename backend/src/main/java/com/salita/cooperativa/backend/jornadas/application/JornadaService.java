@@ -19,6 +19,8 @@ import com.salita.cooperativa.backend.jornadas.domain.TipoJornada;
 import com.salita.cooperativa.backend.jornadas.infrastructure.persistence.JornadaHistorialCuadrillaRepository;
 import com.salita.cooperativa.backend.jornadas.infrastructure.persistence.JornadaRepository;
 import com.salita.cooperativa.backend.jornadas.infrastructure.persistence.JornadaSectorRepository;
+import com.salita.cooperativa.backend.revisitas.application.RevisitaService;
+import com.salita.cooperativa.backend.revisitas.application.dto.HogarHabilitadoRevisitaResponse;
 import com.salita.cooperativa.backend.seguridad.application.AutorizacionService;
 import com.salita.cooperativa.backend.seguridad.domain.Usuario;
 import com.salita.cooperativa.backend.seguridad.infrastructure.persistence.UsuarioRepository;
@@ -58,6 +60,7 @@ public class JornadaService {
   private final FrenteRepository frenteRepository;
   private final VisitaRepository visitaRepository;
   private final AutorizacionService autorizacionService;
+  private final RevisitaService revisitaService;
 
   public JornadaService(
       JornadaRepository jornadaRepository,
@@ -70,7 +73,8 @@ public class JornadaService {
       ManzanaRepository manzanaRepository,
       FrenteRepository frenteRepository,
       VisitaRepository visitaRepository,
-      AutorizacionService autorizacionService) {
+      AutorizacionService autorizacionService,
+      RevisitaService revisitaService) {
     this.jornadaRepository = jornadaRepository;
     this.jornadaSectorRepository = jornadaSectorRepository;
     this.historialRepository = historialRepository;
@@ -82,6 +86,7 @@ public class JornadaService {
     this.frenteRepository = frenteRepository;
     this.visitaRepository = visitaRepository;
     this.autorizacionService = autorizacionService;
+    this.revisitaService = revisitaService;
   }
 
   @Transactional(readOnly = true)
@@ -112,13 +117,12 @@ public class JornadaService {
     return convertirAResponse(jornada);
   }
 
-  public JornadaResponse crear(JornadaCrearRequest request, Long usuarioId) {
-    if (request.tipo() == TipoJornada.REVISITA) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT,
-          "Las jornadas de revisita se habilitarán cuando esté disponible la selección de hogares con consentimiento");
-    }
+  @Transactional(readOnly = true)
+  public List<HogarHabilitadoRevisitaResponse> listarHogaresHabilitados(Long id, Long usuarioId) {
+    return revisitaService.listarHogaresHabilitados(id, usuarioId);
+  }
 
+  public JornadaResponse crear(JornadaCrearRequest request, Long usuarioId) {
     AsignacionTerritorial asignacion =
         asignacionRepository
             .findById(request.asignacionTerritorialId())
@@ -167,6 +171,11 @@ public class JornadaService {
     }
 
     registrarCambioCuadrilla(guardada, null, cuadrilla, usuario, "Asignación inicial desde el territorio asignado");
+
+    if (guardada.getTipo() == TipoJornada.REVISITA) {
+      revisitaService.exigirHogaresDisponibles(guardada);
+    }
+
     return convertirAResponse(guardada);
   }
 
@@ -177,6 +186,12 @@ public class JornadaService {
     if (jornada.getEstado() != EstadoJornada.PLANIFICADA) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Solamente se puede iniciar una jornada que esté planificada");
+    }
+
+    if (jornada.getTipo() == TipoJornada.REVISITA) {
+      revisitaService.exigirHogaresDisponibles(jornada);
+      revisitaService.exigirHogaresDisponiblesParaIniciar(jornada);
+      revisitaService.exigirFormularioAmpliadoPublicado();
     }
 
     jornada.setEstado(EstadoJornada.EN_CURSO);

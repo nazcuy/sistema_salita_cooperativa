@@ -1,0 +1,96 @@
+SALITA — MAPA TERRITORIAL OPERATIVO V3
+======================================
+
+QUÉ INCORPORA
+-------------
+1. Resumen de casas activas por estado operativo.
+2. Filtro y búsqueda de casas por barrio, cuadrícula, manzana, cuadra, frente y altura.
+3. Último resultado de visita por casa.
+4. Listado de asignaciones territoriales vigentes de cada cuadrilla.
+5. Listado de jornadas planificadas y en curso.
+6. Tres modos de color para el mapa: estructura territorial, avance de visitas,
+   estado más frecuente y asignaciones.
+7. Información operativa al abrir cada geometría en el mapa.
+8. Conserva el editor de geometrías conectado a PostGIS y la corrección para
+   dibujar sobre polígonos y líneas existentes.
+
+NO MODIFICA
+-----------
+- No cambia el backend.
+- No agrega migraciones ni modifica tablas.
+- No cambia las visitas, jornadas, casas ni asignaciones existentes.
+- No agrega dependencias npm.
+
+INSTALACIÓN
+-----------
+1. Dejá el backend funcionando.
+2. Detené solamente Vite con Ctrl+C.
+3. Extraé este ZIP en la raíz del proyecto:
+   C:\salita_v12_link
+4. Se reemplaza:
+   frontend/src/features/mapa/pages/MapaTerritorialPage.jsx
+5. Se agrega:
+   frontend/src/features/mapa/services/mapaOperativoService.js
+6. Ejecutá:
+   Set-Location "C:\salita_v12_link\frontend"
+   pnpm build
+7. Si termina correctamente:
+   pnpm dev
+8. Abrí la opción Mapa territorial (ruta /mapa).
+
+CÓMO SE CALCULAN LOS ESTADOS
+----------------------------
+- Se consultan las casas activas y sus visitas.
+- Para cada casa se toma la visita no cancelada más reciente.
+- ABIERTA se muestra como Visita abierta.
+- FINALIZADA toma el resultado CONTACTO, SIN_RESPUESTA, REPROGRAMAR,
+  RECHAZADA u OTRO.
+- Las visitas CANCELADAS no determinan el estado operativo. Una casa que solo
+  tenga visitas canceladas se muestra como Sin visita válida.
+- Los polígonos y líneas agregan los estados de las casas que contienen.
+  El modo “Estado más frecuente” colorea cada elemento por el estado más común.
+- El modo “Avance de visitas” compara casas con intento no cancelado contra
+  el total de casas activas asociadas al elemento.
+
+ASIGNACIONES
+------------
+- Se consultan las cuadrillas activas.
+- Para cada una se solicitan sus asignaciones territoriales vigentes.
+- Se distingue el alcance completo del barrio de las asignaciones por sectores
+  (MANZANA o FRENTE).
+- En el mapa, un límite con asignación parcial se dibuja con un tono más claro
+  y línea discontinua; el detalle del alcance se ve al abrir la geometría.
+- Se listan también las jornadas PLANIFICADAS y EN_CURSO.
+
+ENDPOINTS UTILIZADOS
+--------------------
+GET /api/territorio/casas
+GET /api/visitas
+GET /api/jornadas
+GET /api/cuadrillas
+GET /api/cuadrillas/{id}/asignaciones-territoriales?soloVigentes=true
+GET /api/territorio/geometrias (ya usado por el mapa)
+
+PRUEBAS RECOMENDADAS
+--------------------
+1. Abrir /mapa y esperar la carga del panel operativo.
+2. Revisar que el total de casas activas coincida con el padrón territorial.
+3. Filtrar por “Sin respuesta” y localizar alguna casa con ese último resultado.
+4. Cambiar “Colorear mapa por” a “Avance de visitas”.
+5. Cambiar a “Estado más frecuente” y abrir un polígono para ver la distribución.
+6. Cambiar a “Asignaciones” y abrir un barrio o una manzana para ver las cuadrillas
+   y el alcance completo o por sectores.
+7. Revisar las jornadas planificadas y en curso.
+8. Pulsar “Actualizar datos” luego de registrar una visita o cambiar una asignación.
+
+NOTAS
+-----
+Los conteos se calculan con los datos que devuelve la API en el momento de la
+consulta; el botón “Actualizar datos” vuelve a consultarlos. Las casas pueden
+aparecer en la lista operativa aunque todavía no tengan geometría. El mapa solo
+dibuja los elementos que ya tienen geometría guardada en PostGIS.
+
+Este paquete fue revisado con el parser JSX/JavaScript de TypeScript y se
+comprobaron las rutas de importación relativas. No fue posible ejecutar Vite
+Build en este entorno porque pnpm no está instalado aquí; ejecutar pnpm build
+en el proyecto local es el chequeo final de integración.

@@ -1,0 +1,18 @@
+CORRECCION DEL MAPA — DIBUJAR SOBRE GEOMETRIAS EXISTENTES
+
+Qué corrige
+- Mientras el modo dibujo está activo, los puntos, líneas y polígonos ya guardados quedan como referencia visual y dejan de interceptar clics.
+- La geometría temporal del dibujo también se vuelve no interactiva, para que se puedan seguir agregando vértices.
+- Fuera del modo dibujo, las geometrías guardadas siguen siendo interactivas y sus ventanas emergentes continúan disponibles.
+
+Instalación
+1. Detené el frontend con Ctrl+C.
+2. Extraé este ZIP en C:\salita_v12_link usando Expand-Archive con -Force.
+3. Ejecutá pnpm build dentro de C:\salita_v12_link\frontend.
+4. Volvé a iniciar pnpm dev.
+5. Abrí /mapa, seleccioná Cuadra y trazá una línea encima del polígono del barrio.
+
+Este paquete reemplaza solamente:
+frontend/src/features/mapa/pages/MapaTerritorialPage.jsx
+
+No modifica backend, base de datos ni geometrías guardadas.

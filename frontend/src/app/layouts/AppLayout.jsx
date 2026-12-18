@@ -11,6 +11,7 @@ const navigationGroups = [
     label: 'Territorio y comunidad',
     items: [
       { to: '/territorio', label: 'Territorio', icon: 'map' },
+      { to: '/mapa', label: 'Mapa territorial', icon: 'map' },
       { to: '/personas', label: 'Personas', icon: 'groups' },
       { to: '/hogares', label: 'Hogares', icon: 'cottage' },
     ],
@@ -19,7 +20,7 @@ const navigationGroups = [
     label: 'Trabajo de campo',
     items: [
       { to: '/cuadrillas', label: 'Cuadrillas', icon: 'diversity_3' },
-      { to: '/visitas', label: 'Visitas', icon: 'route' },
+      { to: '/visitas', label: 'Jornadas y visitas', icon: 'route' },
       { to: '/relevamientos', label: 'Relevamientos', icon: 'assignment' },
       { to: '/revision', label: 'Revisión', icon: 'fact_check' },
     ],
@@ -36,10 +37,11 @@ const navigationGroups = [
 const pageTitles = {
   '/': 'Centro de operaciones',
   '/territorio': 'Territorio',
+  '/mapa': 'Mapa territorial',
   '/personas': 'Personas',
   '/hogares': 'Hogares',
   '/cuadrillas': 'Cuadrillas',
-  '/visitas': 'Visitas',
+  '/visitas': 'Jornadas y visitas',
   '/relevamientos': 'Relevamientos',
   '/revision': 'Revisión',
   '/formularios': 'Formularios',

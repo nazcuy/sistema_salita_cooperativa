@@ -1,6 +1,7 @@
 package com.salita.cooperativa.backend.formularios.application;
 
 import com.salita.cooperativa.backend.formularios.application.dto.FormularioVersionDetalleResponse;
+import com.salita.cooperativa.backend.formularios.application.dto.FormularioVersionDisponibleResponse;
 import com.salita.cooperativa.backend.formularios.application.dto.FormularioVersionResponse;
 import com.salita.cooperativa.backend.formularios.application.dto.PreguntaOpcionResponse;
 import com.salita.cooperativa.backend.formularios.application.dto.PreguntaResponse;
@@ -9,6 +10,7 @@ import com.salita.cooperativa.backend.formularios.domain.Formulario;
 import com.salita.cooperativa.backend.formularios.domain.FormularioVersion;
 import com.salita.cooperativa.backend.formularios.domain.Pregunta;
 import com.salita.cooperativa.backend.formularios.domain.PreguntaOpcion;
+import com.salita.cooperativa.backend.formularios.domain.TipoFormulario;
 import com.salita.cooperativa.backend.formularios.domain.TipoRespuesta;
 import com.salita.cooperativa.backend.formularios.infrastructure.persistence.FormularioRepository;
 import com.salita.cooperativa.backend.formularios.infrastructure.persistence.FormularioVersionRepository;
@@ -53,6 +55,30 @@ public class FormularioVersionService {
 
     return versionRepository.findByFormulario_IdOrderByNumeroVersionDesc(formularioId).stream()
         .map(this::convertirAResponse)
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<FormularioVersionDisponibleResponse> listarPublicadasParaOperacion() {
+    return listarPublicadasParaOperacion(TipoFormulario.INICIAL);
+  }
+
+  @Transactional(readOnly = true)
+  public List<FormularioVersionDisponibleResponse> listarPublicadasParaOperacion(TipoFormulario tipo) {
+    if (tipo == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El tipo de formulario es obligatorio");
+    }
+    return versionRepository.buscarPublicadasDeFormulariosActivos(EstadoVersionFormulario.PUBLICADA, tipo).stream()
+        .map(version ->
+            new FormularioVersionDisponibleResponse(
+                version.getId(),
+                version.getFormulario().getId(),
+                version.getFormulario().getCodigo(),
+                version.getFormulario().getNombre(),
+                version.getFormulario().getTipo(),
+                version.getNumeroVersion(),
+                version.getInstrucciones(),
+                version.getFechaPublicacion()))
         .toList();
   }
 

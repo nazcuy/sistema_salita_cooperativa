@@ -1,0 +1,93 @@
+SISTEMA SALITA - INTEGRACION DEL MAPA CON POSTGIS
+=================================================
+
+QUE INCORPORA ESTE PAQUETE
+--------------------------
+1. Backend: un servicio y controlador para consultar, guardar y quitar geometrías territoriales.
+2. Frontend: el editor cartográfico deja de utilizar localStorage como almacenamiento principal y trabaja contra la API.
+3. La carga, el guardado y la eliminación se realizan sobre las columnas PostGIS ya existentes.
+
+IMPORTANTE: NO SE AGREGA NINGUNA MIGRACION SQL.
+------------------------------------------------
+La migración territorial inicial V1 ya creó estas columnas espaciales:
+- app.barrio.geometria             geometry(MultiPolygon, 4326)
+- app.cuadricula.geometria         geometry(MultiPolygon, 4326)
+- app.manzana.geometria            geometry(MultiPolygon, 4326)
+- app.cuadra.geometria             geometry(MultiLineString, 4326)
+- app.frente.geometria             geometry(Point, 4326)
+- app.casa.ubicacion               geometry(Point, 4326)
+
+No se recrean tablas, no se eliminan columnas y no se modifican registros territoriales.
+El endpoint DELETE solamente deja en NULL la columna espacial del elemento indicado.
+La casa, frente, cuadra, manzana, cuadrícula o barrio continúan activos.
+
+INSTALACION
+-----------
+1. Detener backend y frontend (Ctrl+C en ambas terminales).
+2. Extraer este ZIP en la carpeta raíz del proyecto:
+   C:\salita_v12_link
+3. Cuando Windows pregunte, combinar carpetas y reemplazar únicamente los archivos incluidos.
+4. Los archivos se copian en sus rutas backend/ y frontend/ correspondientes.
+
+ARCHIVOS NUEVOS/MODIFICADOS
+---------------------------
+NUEVOS:
+- backend/src/main/java/com/salita/cooperativa/backend/territorio/geometrias/application/GeometriaTerritorialService.java
+- backend/src/main/java/com/salita/cooperativa/backend/territorio/geometrias/infrastructure/web/GeometriaTerritorialController.java
+- frontend/src/features/mapa/services/geometriaTerritorialService.js
+
+MODIFICADO:
+- frontend/src/features/mapa/pages/MapaTerritorialPage.jsx
+
+API
+---
+Todos los endpoints requieren autenticación y rol global ADMINISTRADOR.
+
+GET /api/territorio/geometrias
+Devuelve una FeatureCollection GeoJSON con las geometrías ya guardadas.
+
+PUT /api/territorio/geometrias/{tipo}/{id}
+Guarda o reemplaza la geometría del elemento indicado. El cuerpo HTTP es la geometría GeoJSON, no una Feature.
+Content-Type: application/geo+json
+Tipos admitidos: BARRIO, CUADRICULA, MANZANA, CUADRA, FRENTE, CASA.
+
+DELETE /api/territorio/geometrias/{tipo}/{id}
+Quita únicamente la geometría del elemento indicado.
+
+VALIDACIONES
+------------
+- BARRIO / CUADRICULA / MANZANA: MultiPolygon.
+- CUADRA: MultiLineString.
+- FRENTE / CASA: Point.
+- SRID fijado en 4326 (WGS84).
+- Rechaza geometrías vacías, inválidas, de tipo incorrecto o fuera de rangos de longitud/latitud.
+- Los nombres de tablas y columnas se eligen de una lista interna; no se aceptan identificadores SQL enviados por el usuario.
+
+COMPILACION Y PRUEBA
+--------------------
+Backend:
+  Set-Location "C:\salita_v12_link\backend"
+  .\mvnw.cmd -Pquality spotless:apply
+  .\mvnw.cmd -Pquality clean verify
+
+Frontend (otra terminal):
+  Set-Location "C:\salita_v12_link\frontend"
+  pnpm build
+
+Luego iniciar backend y frontend como de costumbre. Entrar con usuario administrador y abrir /mapa.
+
+PRUEBA CONTROLADA RECOMENDADA
+-----------------------------
+1. Seleccionar Casa 3 de Barrio Manzana Test.
+2. Dibujar un punto de prueba (no usar una ubicación inventada como ubicación real).
+3. Guardar y recargar la página: el punto debe seguir apareciendo.
+4. Comprobar que la geometría aparece luego de volver a consultar GET /api/territorio/geometrias.
+5. Quitar el punto desde la lista. La geometría se elimina, pero Casa 3 debe seguir existiendo y activa.
+
+No guardar ubicaciones reales sin verificar las coordenadas en el terreno o en una fuente cartográfica confiable.
+
+GEOMETRIAS DE LA VERSION LOCAL ANTERIOR
+---------------------------------------
+Si el navegador conserva geometrías creadas antes de esta integración, la pantalla muestra una sección separada para ofrecer su migración.
+No se migran automáticamente: primero hay que confirmar que no sean puntos o trazados ficticios de prueba.
+El respaldo local solo se elimina cuando todas las geometrías reconocidas fueron enviadas correctamente.

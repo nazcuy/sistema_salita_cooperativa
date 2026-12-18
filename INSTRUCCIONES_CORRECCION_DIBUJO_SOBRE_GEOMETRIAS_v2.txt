@@ -1,0 +1,21 @@
+CORRECCION DEL MAPA v2 — DIBUJAR ENCIMA DE POLIGONOS Y LINEAS
+
+CAUSA DEL PARCHE ANTERIOR
+El cambio de la propiedad interactive en componentes ya montados no siempre actualiza el objetivo de eventos de Leaflet. Por eso las capas existentes podían seguir capturando los clics.
+
+CORRECCION
+Mientras está activo el modo dibujo, el contenedor de capas vectoriales y marcadores pasa a pointer-events:none. Los clics atraviesan visualmente las geometrías y llegan al mapa. Al terminar el dibujo se restablece la interacción normal. No se modifican registros ni geometrías guardadas.
+
+INSTALACION
+1. Detené Vite con Ctrl+C.
+2. Extraé este ZIP en C:\salita_v12_link con reemplazo de archivos.
+3. En PowerShell ejecutá:
+   Set-Location C:\salita_v12_link\frontend
+   pnpm build
+4. Si el build termina bien, ejecutá pnpm dev.
+5. Abrí /mapa, seleccioná Cuadra A, dejá visible el polígono del barrio, pulsá Iniciar dibujo y marcá varios vértices dentro del polígono.
+
+ARCHIVO REEMPLAZADO
+frontend/src/features/mapa/pages/MapaTerritorialPage.jsx
+
+No requiere cambios de backend ni migraciones de base de datos.

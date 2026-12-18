@@ -3,6 +3,7 @@ package com.salita.cooperativa.backend.visitas.infrastructure.persistence;
 import com.salita.cooperativa.backend.visitas.domain.EstadoVisita;
 import com.salita.cooperativa.backend.visitas.domain.Visita;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -27,6 +28,8 @@ public interface VisitaRepository extends JpaRepository<Visita, Long> {
   boolean existsByJornada_IdAndEstado(Long jornadaId, EstadoVisita estado);
 
   boolean existsByCasa_IdAndEstado(Long casaId, EstadoVisita estado);
+
+  Optional<Visita> findFirstByCasa_IdAndEstadoOrderByFechaHoraInicioDescIdDesc(Long casaId, EstadoVisita estado);
 
   boolean existsByCasa_IdAndResultadoIn(
       Long casaId, List<com.salita.cooperativa.backend.visitas.domain.ResultadoVisita> resultados);

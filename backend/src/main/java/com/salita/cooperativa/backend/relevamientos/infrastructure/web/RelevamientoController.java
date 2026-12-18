@@ -2,6 +2,8 @@ package com.salita.cooperativa.backend.relevamientos.infrastructure.web;
 
 import com.salita.cooperativa.backend.relevamientos.application.RelevamientoService;
 import com.salita.cooperativa.backend.relevamientos.application.dto.RelevamientoAnularRequest;
+import com.salita.cooperativa.backend.relevamientos.application.dto.RelevamientoConsentimientoHistorialResponse;
+import com.salita.cooperativa.backend.relevamientos.application.dto.RelevamientoConsentimientoRevisitaRequest;
 import com.salita.cooperativa.backend.relevamientos.application.dto.RelevamientoCrearRequest;
 import com.salita.cooperativa.backend.relevamientos.application.dto.RelevamientoHistorialResponse;
 import com.salita.cooperativa.backend.relevamientos.application.dto.RelevamientoResponse;
@@ -63,6 +65,24 @@ public class RelevamientoController {
     RelevamientoResponse creado = relevamientoService.crear(visitaId, request, usuario.getId());
 
     return ResponseEntity.status(HttpStatus.CREATED).body(creado);
+  }
+
+  // =========================================================
+  // CONSENTIMIENTO PARA FUTURA REVISITA
+  // =========================================================
+
+  @PatchMapping("/relevamientos/{id}/consentimiento-revisita")
+  public ResponseEntity<RelevamientoResponse> registrarConsentimientoRevisita(
+      @PathVariable Long id,
+      @Valid @RequestBody RelevamientoConsentimientoRevisitaRequest request,
+      @AuthenticationPrincipal UsuarioPrincipal usuario) {
+    return ResponseEntity.ok(relevamientoService.registrarConsentimientoRevisita(id, request, usuario.getId()));
+  }
+
+  @GetMapping("/relevamientos/{id}/historial-consentimiento-revisita")
+  public ResponseEntity<List<RelevamientoConsentimientoHistorialResponse>> listarHistorialConsentimientoRevisita(
+      @PathVariable Long id, @AuthenticationPrincipal UsuarioPrincipal usuario) {
+    return ResponseEntity.ok(relevamientoService.listarHistorialConsentimientoRevisita(id, usuario.getId()));
   }
 
   // =========================================================

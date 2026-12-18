@@ -9,6 +9,7 @@ import java.util.List;
 public record RespuestaResponse(
     Long id,
     Long relevamientoId,
+    Long relevamientoHogarId,
     Long preguntaId,
     String preguntaCodigo,
     String enunciado,
@@ -20,4 +21,5 @@ public record RespuestaResponse(
     LocalDate valorFecha,
     Boolean valorBooleano,
     Long opcionUnicaId,
-    List<Long> opcionesIds) {}
+    List<Long> opcionesIds,
+    String observaciones) {}

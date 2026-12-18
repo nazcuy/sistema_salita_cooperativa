@@ -3,6 +3,7 @@ package com.salita.cooperativa.backend.formularios.application;
 import com.salita.cooperativa.backend.formularios.application.dto.FormularioRequest;
 import com.salita.cooperativa.backend.formularios.application.dto.FormularioResponse;
 import com.salita.cooperativa.backend.formularios.domain.Formulario;
+import com.salita.cooperativa.backend.formularios.domain.TipoFormulario;
 import com.salita.cooperativa.backend.formularios.infrastructure.persistence.FormularioRepository;
 import java.util.List;
 import java.util.Locale;
@@ -46,6 +47,7 @@ public class FormularioService {
     formulario.setCodigo(codigo);
     formulario.setNombre(request.nombre().trim());
     formulario.setDescripcion(normalizarOpcional(request.descripcion()));
+    formulario.setTipo(request.tipo() != null ? request.tipo() : TipoFormulario.INICIAL);
     formulario.setActivo(true);
 
     return convertirAResponse(formularioRepository.saveAndFlush(formulario));
@@ -64,6 +66,9 @@ public class FormularioService {
     formulario.setCodigo(codigo);
     formulario.setNombre(request.nombre().trim());
     formulario.setDescripcion(normalizarOpcional(request.descripcion()));
+    if (request.tipo() != null) {
+      formulario.setTipo(request.tipo());
+    }
 
     return convertirAResponse(formularioRepository.saveAndFlush(formulario));
   }
@@ -91,6 +96,7 @@ public class FormularioService {
         formulario.getCodigo(),
         formulario.getNombre(),
         formulario.getDescripcion(),
+        formulario.getTipo(),
         formulario.isActivo(),
         formulario.getCreatedAt(),
         formulario.getUpdatedAt());

@@ -11,8 +11,10 @@ import com.salita.cooperativa.backend.cuadrillas.infrastructure.persistence.Inte
 import com.salita.cooperativa.backend.jornadas.domain.EstadoJornada;
 import com.salita.cooperativa.backend.jornadas.domain.Jornada;
 import com.salita.cooperativa.backend.jornadas.domain.JornadaSector;
+import com.salita.cooperativa.backend.jornadas.domain.TipoJornada;
 import com.salita.cooperativa.backend.jornadas.infrastructure.persistence.JornadaRepository;
 import com.salita.cooperativa.backend.jornadas.infrastructure.persistence.JornadaSectorRepository;
+import com.salita.cooperativa.backend.revisitas.application.RevisitaService;
 import com.salita.cooperativa.backend.seguridad.application.AutorizacionService;
 import com.salita.cooperativa.backend.seguridad.domain.Usuario;
 import com.salita.cooperativa.backend.seguridad.infrastructure.persistence.UsuarioRepository;
@@ -62,6 +64,7 @@ public class VisitaService {
   private final JornadaRepository jornadaRepository;
   private final JornadaSectorRepository jornadaSectorRepository;
   private final AutorizacionService autorizacionService;
+  private final RevisitaService revisitaService;
 
   public VisitaService(
       VisitaRepository visitaRepository,
@@ -73,7 +76,8 @@ public class VisitaService {
       UsuarioRepository usuarioRepository,
       JornadaRepository jornadaRepository,
       JornadaSectorRepository jornadaSectorRepository,
-      AutorizacionService autorizacionService) {
+      AutorizacionService autorizacionService,
+      RevisitaService revisitaService) {
     this.visitaRepository = visitaRepository;
     this.participanteRepository = participanteRepository;
     this.cuadrillaRepository = cuadrillaRepository;
@@ -84,6 +88,7 @@ public class VisitaService {
     this.jornadaRepository = jornadaRepository;
     this.jornadaSectorRepository = jornadaSectorRepository;
     this.autorizacionService = autorizacionService;
+    this.revisitaService = revisitaService;
   }
 
   @Transactional(readOnly = true)
@@ -146,12 +151,6 @@ public class VisitaService {
           HttpStatus.CONFLICT, "Solamente se pueden registrar visitas en una jornada que esté en curso");
     }
 
-    if (jornada.getTipo() == com.salita.cooperativa.backend.jornadas.domain.TipoJornada.REVISITA) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT,
-          "Las revisitas se habilitarán cuando esté disponible la validación de consentimiento del hogar");
-    }
-
     Long cuadrillaId = jornada.getCuadrillaAsignada().getId();
     autorizacionService.exigirAccesoCuadrilla(usuarioActorId, cuadrillaId);
     return crearInterno(cuadrillaId, request, jornada, usuarioActorId);
@@ -201,13 +200,17 @@ public class VisitaService {
           HttpStatus.CONFLICT, "La casa ya tiene una visita abierta que debe finalizarse antes de otro intento");
     }
 
-    boolean yaContactadaORechazada =
-        visitaRepository.existsByCasa_IdAndResultadoIn(
-            casa.getId(), List.of(ResultadoVisita.CONTACTO, ResultadoVisita.RECHAZADA));
-    if (yaContactadaORechazada) {
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT,
-          "La casa ya tuvo un contacto positivo o un rechazo y no corresponde incluirla en otro relevamiento inicial");
+    if (jornada != null && jornada.getTipo() == TipoJornada.REVISITA) {
+      revisitaService.exigirCasaHabilitada(jornada, casa.getId());
+    } else {
+      boolean yaContactadaORechazada =
+          visitaRepository.existsByCasa_IdAndResultadoIn(
+              casa.getId(), List.of(ResultadoVisita.CONTACTO, ResultadoVisita.RECHAZADA));
+      if (yaContactadaORechazada) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "La casa ya tuvo un contacto positivo o un rechazo y no corresponde incluirla en otro relevamiento inicial");
+      }
     }
 
     Usuario usuarioActor =
@@ -322,6 +325,16 @@ public class VisitaService {
 
     if (request.resultado() == ResultadoVisita.OTRO && normalizar(request.observaciones()) == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe explicar el resultado cuando selecciona OTRO");
+    }
+
+    if (visita.getJornada() != null
+        && visita.getJornada().getTipo() == TipoJornada.RELEVAMIENTO
+        && request.resultado() != ResultadoVisita.CONTACTO
+        && request.resultado() != ResultadoVisita.SIN_RESPUESTA
+        && request.resultado() != ResultadoVisita.RECHAZADA) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "En un relevamiento inicial los resultados permitidos son CONTACTO (positiva), SIN_RESPUESTA (ausente) o RECHAZADA (rechazo)");
     }
 
     visita.setResultado(request.resultado());

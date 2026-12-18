@@ -16,4 +16,6 @@ public record RespuestaGuardarRequest(
     Boolean valorBooleano,
     @Positive(message = "El ID de la opción debe ser positivo") Long opcionUnicaId,
     @Size(max = 100, message = "No se pueden seleccionar más de 100 opciones")
-        List<@Positive(message = "Cada ID de opción debe ser positivo") Long> opcionesIds) {}
+        List<@Positive(message = "Cada ID de opción debe ser positivo") Long> opcionesIds,
+    @Size(max = 4000, message = "Las observaciones de la respuesta no pueden superar los 4000 caracteres")
+        String observaciones) {}

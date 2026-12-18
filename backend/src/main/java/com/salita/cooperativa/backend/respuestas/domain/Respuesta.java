@@ -11,8 +11,11 @@ public class Respuesta {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @Column(name = "relevamiento_id", nullable = false)
+  @Column(name = "relevamiento_id")
   private Long relevamientoId;
+
+  @Column(name = "relevamiento_hogar_id")
+  private Long relevamientoHogarId;
 
   @Column(name = "hogar_id", nullable = false)
   private Long hogarId;
@@ -41,6 +44,9 @@ public class Respuesta {
   @Column(name = "opcion_unica_id")
   private Long opcionUnicaId;
 
+  @Column(name = "observaciones", columnDefinition = "text")
+  private String observaciones;
+
   public Respuesta() {}
 
   public Long getId() {
@@ -53,6 +59,14 @@ public class Respuesta {
 
   public void setRelevamientoId(Long v) {
     relevamientoId = v;
+  }
+
+  public Long getRelevamientoHogarId() {
+    return relevamientoHogarId;
+  }
+
+  public void setRelevamientoHogarId(Long v) {
+    relevamientoHogarId = v;
   }
 
   public Long getHogarId() {
@@ -125,6 +139,14 @@ public class Respuesta {
 
   public void setOpcionUnicaId(Long v) {
     opcionUnicaId = v;
+  }
+
+  public String getObservaciones() {
+    return observaciones;
+  }
+
+  public void setObservaciones(String observaciones) {
+    this.observaciones = observaciones;
   }
 
   public void limpiarValores() {

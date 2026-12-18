@@ -49,8 +49,16 @@ public class RespuestaService {
   public List<RespuestaResponse> listar(Long relevamientoId, Long usuarioActorId) {
     Relevamiento relevamiento = buscarRelevamiento(relevamientoId);
     autorizacionService.exigirLecturaRelevamiento(usuarioActorId, relevamiento.getVisita().getCuadrilla().getId());
-    return respuestaRepository.findByRelevamientoIdOrderByIdAsc(relevamientoId).stream()
-        .map(this::convertirAResponse)
+    List<Respuesta> respuestas = new ArrayList<>(respuestaRepository.findByRelevamientoIdOrderByIdAsc(relevamientoId));
+    if (relevamiento.getRelevamientoHogar() != null) {
+      respuestas.addAll(
+          respuestaRepository.findByRelevamientoHogarIdAndFormularioVersionIdOrderByIdAsc(
+              relevamiento.getRelevamientoHogar().getId(), relevamiento.getFormularioVersion().getId()));
+    }
+    return respuestas.stream()
+        .distinct()
+        .sorted(Comparator.comparing(Respuesta::getPreguntaId).thenComparing(Respuesta::getId))
+        .map(respuesta -> convertirAResponse(respuesta, relevamientoId))
         .toList();
   }
 
@@ -63,13 +71,33 @@ public class RespuestaService {
     Long integranteHogarId = validarAlcance(relevamiento, pregunta, request.integranteHogarId());
     validarValorSegunTipo(pregunta, request);
 
-    Respuesta respuesta = buscarExistente(relevamientoId, preguntaId, integranteHogarId).orElseGet(Respuesta::new);
-    respuesta.setRelevamientoId(relevamiento.getId());
+    Respuesta respuesta;
+    if (pregunta.getAlcance() == AlcancePregunta.HOGAR && relevamiento.getRelevamientoHogar() != null) {
+      if (relevamientoRepository.existsByRelevamientoHogar_IdAndEstadoNot(
+          relevamiento.getRelevamientoHogar().getId(), EstadoRelevamiento.BORRADOR)) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "Los datos compartidos del hogar están bloqueados porque una ficha vinculada ya salió de BORRADOR");
+      }
+      respuesta =
+          respuestaRepository
+              .findByRelevamientoHogarIdAndFormularioVersionIdAndPreguntaId(
+                  relevamiento.getRelevamientoHogar().getId(), relevamiento.getFormularioVersion().getId(), preguntaId)
+              .orElseGet(Respuesta::new);
+      respuesta.setRelevamientoId(null);
+      respuesta.setRelevamientoHogarId(relevamiento.getRelevamientoHogar().getId());
+    } else {
+      respuesta = buscarExistente(relevamientoId, preguntaId, integranteHogarId).orElseGet(Respuesta::new);
+      respuesta.setRelevamientoId(relevamiento.getId());
+      respuesta.setRelevamientoHogarId(null);
+    }
+
     respuesta.setHogarId(relevamiento.getHogar().getId());
     respuesta.setFormularioVersionId(relevamiento.getFormularioVersion().getId());
     respuesta.setPreguntaId(pregunta.getId());
     respuesta.setIntegranteHogarId(integranteHogarId);
     respuesta.limpiarValores();
+    respuesta.setObservaciones(normalizar(request.observaciones()));
     aplicarValor(respuesta, pregunta, request);
 
     Respuesta guardada = respuestaRepository.saveAndFlush(respuesta);
@@ -88,7 +116,7 @@ public class RespuestaService {
       respuestaOpcionRepository.saveAll(selecciones);
       respuestaOpcionRepository.flush();
     }
-    return convertirAResponse(guardada);
+    return convertirAResponse(guardada, relevamientoId);
   }
 
   public void eliminar(Long relevamientoId, Long preguntaId, Long integranteHogarId, Long usuarioActorId) {
@@ -97,11 +125,24 @@ public class RespuestaService {
     validarBorrador(relevamiento);
     Pregunta pregunta = buscarPreguntaDeVersion(relevamiento, preguntaId);
     Long destino = validarAlcance(relevamiento, pregunta, integranteHogarId);
+    Optional<Respuesta> existente;
+    if (pregunta.getAlcance() == AlcancePregunta.HOGAR && relevamiento.getRelevamientoHogar() != null) {
+      if (relevamientoRepository.existsByRelevamientoHogar_IdAndEstadoNot(
+          relevamiento.getRelevamientoHogar().getId(), EstadoRelevamiento.BORRADOR)) {
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "Los datos compartidos del hogar están bloqueados porque una ficha vinculada ya salió de BORRADOR");
+      }
+      existente =
+          respuestaRepository.findByRelevamientoHogarIdAndFormularioVersionIdAndPreguntaId(
+              relevamiento.getRelevamientoHogar().getId(), relevamiento.getFormularioVersion().getId(), preguntaId);
+    } else {
+      existente = buscarExistente(relevamientoId, preguntaId, destino);
+    }
     Respuesta respuesta =
-        buscarExistente(relevamientoId, preguntaId, destino)
-            .orElseThrow(() ->
-                new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "No existe una respuesta para esa pregunta y destinatario"));
+        existente.orElseThrow(() ->
+            new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "No existe una respuesta para esa pregunta y destinatario"));
     respuestaOpcionRepository.deleteByRespuestaId(respuesta.getId());
     respuestaOpcionRepository.flush();
     respuestaRepository.delete(respuesta);
@@ -114,16 +155,29 @@ public class RespuestaService {
     validarBorrador(relevamiento);
     List<Pregunta> preguntas =
         preguntaRepository.findByFormularioVersion_IdOrderByOrdenAsc(relevamiento.getFormularioVersion().getId());
-    List<Respuesta> respuestas = respuestaRepository.findByRelevamientoIdOrderByIdAsc(relevamientoId);
+    List<Respuesta> respuestasPersona = respuestaRepository.findByRelevamientoIdOrderByIdAsc(relevamientoId);
+    List<Respuesta> respuestasHogar =
+        relevamiento.getRelevamientoHogar() == null
+            ? List.of()
+            : respuestaRepository.findByRelevamientoHogarIdAndFormularioVersionIdOrderByIdAsc(
+                relevamiento.getRelevamientoHogar().getId(), relevamiento.getFormularioVersion().getId());
     List<IntegranteHogar> integrantes =
-        integranteHogarRepository.findByHogar_IdAndFechaHastaIsNullOrderByIdAsc(relevamiento.getHogar().getId());
+        relevamiento.getIntegranteHogar() != null
+            ? List.of(relevamiento.getIntegranteHogar())
+            : integranteHogarRepository.findByHogar_IdAndFechaHastaIsNullOrderByIdAsc(relevamiento.getHogar().getId());
     List<String> faltantes = new ArrayList<>();
 
     for (Pregunta pregunta : preguntas) {
       if (!pregunta.isObligatoria()) continue;
       if (pregunta.getAlcance() == AlcancePregunta.HOGAR) {
-        if (!estaRespondida(buscarEnLista(respuestas, pregunta.getId(), null))) {
-          faltantes.add(pregunta.getCodigo() + " (hogar)");
+        Respuesta compartida = buscarEnLista(respuestasHogar, pregunta.getId(), null);
+        if (compartida == null) {
+          // Compatibilidad con fichas históricas cuyo contexto compartido
+          // todavía no fue completado o con respuestas migradas desde V13.
+          compartida = buscarEnLista(respuestasPersona, pregunta.getId(), null);
+        }
+        if (!estaRespondida(compartida)) {
+          faltantes.add(pregunta.getCodigo() + " (hogar compartido)");
         }
       } else {
         if (integrantes.isEmpty()) {
@@ -131,7 +185,7 @@ public class RespuestaService {
           continue;
         }
         for (IntegranteHogar integrante : integrantes) {
-          if (!estaRespondida(buscarEnLista(respuestas, pregunta.getId(), integrante.getId()))) {
+          if (!estaRespondida(buscarEnLista(respuestasPersona, pregunta.getId(), integrante.getId()))) {
             faltantes.add(pregunta.getCodigo() + " (integrante_hogar " + integrante.getId() + ")");
           }
         }
@@ -165,6 +219,9 @@ public class RespuestaService {
       }
       return null;
     }
+    if (integranteHogarId == null && relevamiento.getIntegranteHogar() != null) {
+      integranteHogarId = relevamiento.getIntegranteHogar().getId();
+    }
     if (integranteHogarId == null) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "La pregunta corresponde a una persona. Debe indicar integranteHogarId");
@@ -172,13 +229,17 @@ public class RespuestaService {
     IntegranteHogar integrante =
         integranteHogarRepository
             .findById(integranteHogarId)
-            .filter(IntegranteHogar::isVigente)
             .orElseThrow(() ->
                 new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "No se encontró un integrante vigente del hogar con ese ID"));
+                    HttpStatus.NOT_FOUND, "No se encontró la vinculación de la persona con el hogar indicada"));
     if (!integrante.getHogar().getId().equals(relevamiento.getHogar().getId())) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "El integrante seleccionado no pertenece al hogar del relevamiento");
+    }
+    if (relevamiento.getIntegranteHogar() != null
+        && !relevamiento.getIntegranteHogar().getId().equals(integranteHogarId)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "La ficha individual solo admite respuestas de la persona entrevistada en esa ficha");
     }
     return integranteHogarId;
   }
@@ -302,7 +363,7 @@ public class RespuestaService {
     }
   }
 
-  private RespuestaResponse convertirAResponse(Respuesta respuesta) {
+  private RespuestaResponse convertirAResponse(Respuesta respuesta, Long relevamientoIdContexto) {
     Pregunta pregunta =
         preguntaRepository
             .findById(respuesta.getPreguntaId())
@@ -314,7 +375,8 @@ public class RespuestaService {
             .toList();
     return new RespuestaResponse(
         respuesta.getId(),
-        respuesta.getRelevamientoId(),
+        relevamientoIdContexto != null ? relevamientoIdContexto : respuesta.getRelevamientoId(),
+        respuesta.getRelevamientoHogarId(),
         pregunta.getId(),
         pregunta.getCodigo(),
         pregunta.getEnunciado(),
@@ -326,6 +388,12 @@ public class RespuestaService {
         respuesta.getValorFecha(),
         respuesta.getValorBooleano(),
         respuesta.getOpcionUnicaId(),
-        opciones);
+        opciones,
+        respuesta.getObservaciones());
+  }
+
+  private String normalizar(String valor) {
+    if (valor == null || valor.isBlank()) return null;
+    return valor.trim();
   }
 }

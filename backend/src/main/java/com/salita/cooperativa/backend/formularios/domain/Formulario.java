@@ -20,6 +20,10 @@ public class Formulario {
   @Column(name = "descripcion", columnDefinition = "text")
   private String descripcion;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "tipo", nullable = false, length = 20)
+  private TipoFormulario tipo = TipoFormulario.INICIAL;
+
   @Column(name = "activo", nullable = false)
   private boolean activo = true;
 
@@ -73,6 +77,14 @@ public class Formulario {
 
   public void setDescripcion(String descripcion) {
     this.descripcion = descripcion;
+  }
+
+  public TipoFormulario getTipo() {
+    return tipo;
+  }
+
+  public void setTipo(TipoFormulario tipo) {
+    this.tipo = tipo;
   }
 
   public boolean isActivo() {

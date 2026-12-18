@@ -7,6 +7,7 @@ import com.salita.cooperativa.backend.jornadas.application.dto.JornadaCrearReque
 import com.salita.cooperativa.backend.jornadas.application.dto.JornadaResponse;
 import com.salita.cooperativa.backend.jornadas.domain.EstadoJornada;
 import com.salita.cooperativa.backend.jornadas.domain.TipoJornada;
+import com.salita.cooperativa.backend.revisitas.application.dto.HogarHabilitadoRevisitaResponse;
 import com.salita.cooperativa.backend.seguridad.infrastructure.security.UsuarioPrincipal;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
@@ -40,6 +41,12 @@ public class JornadaController {
   public ResponseEntity<JornadaResponse> obtenerPorId(
       @PathVariable Long id, @AuthenticationPrincipal UsuarioPrincipal usuario) {
     return ResponseEntity.ok(jornadaService.obtenerPorId(id, usuario.getId()));
+  }
+
+  @GetMapping("/{id}/hogares-habilitados")
+  public ResponseEntity<List<HogarHabilitadoRevisitaResponse>> listarHogaresHabilitados(
+      @PathVariable Long id, @AuthenticationPrincipal UsuarioPrincipal usuario) {
+    return ResponseEntity.ok(jornadaService.listarHogaresHabilitados(id, usuario.getId()));
   }
 
   @PostMapping

@@ -12,6 +12,7 @@ import RelevamientosPage from '../../features/relevamientos/pages/RelevamientosP
 import RevisionPage from '../../features/revision/pages/RevisionPage.jsx';
 import FormulariosPage from '../../features/formularios/pages/FormulariosPage.jsx';
 import UsuariosPage from '../../features/usuarios/pages/UsuariosPage.jsx';
+import MapaTerritorialPage from '../../features/mapa/pages/MapaTerritorialPage.jsx';
 
 function NotFoundPage() {
   return (
@@ -34,6 +35,7 @@ function AppRouter() {
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
           <Route path="territorio" element={<TerritorioPage />} />
+          <Route path="mapa" element={<MapaTerritorialPage />} />
           <Route path="personas" element={<PersonasPage />} />
           <Route path="hogares" element={<HogaresPage />} />
           <Route path="cuadrillas" element={<CuadrillasPage />} />
